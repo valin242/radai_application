@@ -68,4 +68,4 @@ On the Android emulator, you'll get the full native experience:
 - Better performance than web
 - Full RadiAi premium UI
 
-The app will look exactly as designed with the dark navy theme and muted blue accents!
+The app will look exactly as designed with the white background and navy accents!

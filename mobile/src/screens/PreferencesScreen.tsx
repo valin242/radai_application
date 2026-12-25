@@ -1,19 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  ActivityIndicator,
-  SafeAreaView,
-  Alert,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 import { colors, typography, spacing, borderRadius } from '../theme';
-import { Button } from '../components';
+import {
+  BentoGrid,
+  BentoItem,
+  Card,
+  IconButton,
+  Notice,
+  Screen,
+  ScreenHeader,
+  StatCard,
+  TextField,
+} from '../components';
 import { preferencesApi, onboardingApi, statisticsApi } from '../utils/apiClient';
 
 interface Topic {
@@ -26,13 +26,14 @@ export default function PreferencesScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
-  
+
   // User preferences
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [customKeywords, setCustomKeywords] = useState<string[]>([]);
   const [relevanceThreshold, setRelevanceThreshold] = useState(25);
   const [newKeyword, setNewKeyword] = useState('');
-  
+  const [error, setError] = useState('');
+
   // Statistics
   const [stats, setStats] = useState<any>({
     totalArticles: 0,
@@ -48,12 +49,13 @@ export default function PreferencesScreen() {
   const loadData = async () => {
     try {
       setLoading(true);
+      setError('');
       const [topicsData, prefsData, statsData] = await Promise.all([
         onboardingApi.getTopics(),
         preferencesApi.get(),
         statisticsApi.getFiltering().catch(() => null),
       ]);
-      
+
       setTopics(topicsData.topics);
       setSelectedTopics(prefsData.selectedTopics || []);
       setCustomKeywords(prefsData.customKeywords || []);
@@ -63,7 +65,7 @@ export default function PreferencesScreen() {
       }
     } catch (error) {
       console.error('Failed to load preferences:', error);
-      Alert.alert('Error', 'Failed to load preferences. Please try again.');
+      setError('Your preferences could not be loaded.');
     } finally {
       setLoading(false);
     }
@@ -74,19 +76,20 @@ export default function PreferencesScreen() {
     const newTopics = currentTopics.includes(topicId)
       ? currentTopics.filter((id) => id !== topicId)
       : [...currentTopics, topicId];
-    
+
     if (newTopics.length === 0) {
-      Alert.alert('Error', 'You must select at least one topic');
+      setError('Keep at least one topic selected.');
       return;
     }
 
     try {
       setSaving(true);
+      setError('');
       await preferencesApi.updateTopics(newTopics);
       setSelectedTopics(newTopics);
     } catch (error) {
       console.error('Failed to update topics:', error);
-      Alert.alert('Error', 'Failed to update topics. Please try again.');
+      setError('Your topics could not be updated. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -94,15 +97,16 @@ export default function PreferencesScreen() {
 
   const addKeyword = async () => {
     if (!newKeyword.trim()) return;
-    
+
     try {
       setSaving(true);
+      setError('');
       await preferencesApi.addKeyword(newKeyword.trim());
       setCustomKeywords([...customKeywords, newKeyword.trim()]);
       setNewKeyword('');
     } catch (error) {
       console.error('Failed to add keyword:', error);
-      Alert.alert('Error', 'Failed to add keyword. Please try again.');
+      setError('The keyword could not be added. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -111,11 +115,12 @@ export default function PreferencesScreen() {
   const removeKeyword = async (keyword: string) => {
     try {
       setSaving(true);
+      setError('');
       await preferencesApi.removeKeyword(keyword);
       setCustomKeywords(customKeywords.filter((k) => k !== keyword));
     } catch (error) {
       console.error('Failed to remove keyword:', error);
-      Alert.alert('Error', 'Failed to remove keyword. Please try again.');
+      setError('The keyword could not be removed. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -127,7 +132,7 @@ export default function PreferencesScreen() {
       setRelevanceThreshold(Math.round(value));
     } catch (error) {
       console.error('Failed to update threshold:', error);
-      Alert.alert('Error', 'Failed to update threshold. Please try again.');
+      setError('The threshold could not be updated. Please try again.');
     }
   };
 
@@ -135,139 +140,129 @@ export default function PreferencesScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.accent.primary} />
-        <Text style={styles.loadingText}>Loading preferences...</Text>
       </View>
     );
   }
 
+  const thresholdHint =
+    relevanceThreshold < 20
+      ? 'Includes more articles, some only loosely related'
+      : relevanceThreshold <= 40
+        ? 'A balance of quantity and relevance'
+        : 'Only articles that closely match your topics';
+
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Statistics Section */}
-        {stats && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Filtering Statistics</Text>
-            {stats.totalArticles === 0 ? (
-              <View style={styles.statsCard}>
-                <Text style={styles.noStatsText}>
-                  No articles processed yet. Run the episode generation script to see statistics.
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.statsCard}>
-                <View style={styles.statRow}>
-                  <Text style={styles.statLabel}>Total Articles</Text>
-                  <Text style={styles.statValue}>{stats.totalArticles}</Text>
-                </View>
-                <View style={styles.statRow}>
-                  <Text style={styles.statLabel}>Included</Text>
-                  <Text style={[styles.statValue, { color: colors.status.success }]}>
-                    {stats.includedArticles}
-                  </Text>
-                </View>
-                <View style={styles.statRow}>
-                  <Text style={styles.statLabel}>Filtered Out</Text>
-                  <Text style={[styles.statValue, { color: colors.status.error }]}>
-                    {stats.filteredOutArticles}
-                  </Text>
-                </View>
-                <View style={styles.statRow}>
-                  <Text style={styles.statLabel}>Inclusion Rate</Text>
-                  <Text style={styles.statValue}>
-                    {stats.inclusionPercentage != null ? stats.inclusionPercentage.toFixed(1) : '0.0'}%
-                  </Text>
-                </View>
-              </View>
-            )}
-          </View>
+    <Screen>
+      <ScreenHeader title="Preferences" subtitle="Choose what makes it into your briefings" />
+      {error ? <Notice message={error} /> : null}
+
+      <BentoGrid>
+        {stats.totalArticles === 0 ? (
+          <BentoItem span={2} wideSpan={4}>
+            <Card>
+              <Text style={styles.cardTitle}>Filtering results</Text>
+              <Text style={styles.cardDescription}>
+                After your first briefing, you will see here how many articles were kept.
+              </Text>
+            </Card>
+          </BentoItem>
+        ) : (
+          <>
+            <BentoItem>
+              <StatCard
+                tone="navy"
+                icon="funnel-outline"
+                value={`${Math.round(stats.inclusionPercentage ?? 0)}%`}
+                label="Articles kept"
+              />
+            </BentoItem>
+            <BentoItem>
+              <StatCard icon="documents-outline" value={stats.totalArticles} label="Checked" />
+            </BentoItem>
+            <BentoItem>
+              <StatCard icon="checkmark-outline" value={stats.includedArticles} label="Included" />
+            </BentoItem>
+            <BentoItem>
+              <StatCard icon="close-outline" value={stats.filteredOutArticles} label="Left out" />
+            </BentoItem>
+          </>
         )}
 
-        {/* Topics Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Your Topics</Text>
-          <Text style={styles.sectionDescription}>
-            Select topics that interest you
-          </Text>
-          <View style={styles.topicsGrid}>
-            {topics.map((topic) => (
-              <TouchableOpacity
-                key={topic.id}
-                style={[
-                  styles.topicChip,
-                  selectedTopics?.includes(topic.id) && styles.topicChipSelected,
-                ]}
-                onPress={() => toggleTopic(topic.id)}
-                disabled={saving}
-              >
-                <Text
-                  style={[
-                    styles.topicChipText,
-                    selectedTopics?.includes(topic.id) && styles.topicChipTextSelected,
-                  ]}
-                >
-                  {topic.name}
-                </Text>
-                {selectedTopics?.includes(topic.id) && (
-                  <Ionicons name="checkmark" size={16} color={colors.accent.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Keywords Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Custom Keywords</Text>
-          <Text style={styles.sectionDescription}>
-            Add specific keywords to refine your content
-          </Text>
-          <View style={styles.keywordInput}>
-            <TextInput
-              style={styles.input}
-              placeholder="Add a keyword..."
-              placeholderTextColor={colors.text.secondary}
-              value={newKeyword}
-              onChangeText={setNewKeyword}
-              onSubmitEditing={addKeyword}
-              editable={!saving}
-            />
-            <TouchableOpacity
-              style={[styles.addButton, (!newKeyword.trim() || saving) && styles.addButtonDisabled]}
-              onPress={addKeyword}
-              disabled={!newKeyword.trim() || saving}
-            >
-              <Ionicons name="add" size={24} color="#FFF" />
-            </TouchableOpacity>
-          </View>
-          {customKeywords.length > 0 && (
-            <View style={styles.keywordsList}>
-              {customKeywords.map((keyword, index) => (
-                <View key={index} style={styles.keywordChip}>
-                  <Text style={styles.keywordText}>{keyword}</Text>
+        <BentoItem span={2} wideSpan={4}>
+          <Card>
+            <Text style={styles.cardTitle}>Topics</Text>
+            <Text style={styles.cardDescription}>Articles about these are kept.</Text>
+            <View style={styles.chips}>
+              {topics.map((topic) => {
+                const selected = selectedTopics.includes(topic.id);
+                return (
                   <TouchableOpacity
-                    onPress={() => removeKeyword(keyword)}
+                    key={topic.id}
+                    style={[styles.chip, selected && styles.chipSelected]}
+                    onPress={() => toggleTopic(topic.id)}
                     disabled={saving}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={topic.name}
+                    accessibilityState={{ checked: selected, disabled: saving }}
                   >
-                    <Ionicons name="close-circle" size={20} color={colors.text.secondary} />
+                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                      {topic.name}
+                    </Text>
                   </TouchableOpacity>
-                </View>
-              ))}
+                );
+              })}
             </View>
-          )}
-        </View>
+          </Card>
+        </BentoItem>
 
-        {/* Relevance Threshold Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Relevance Threshold</Text>
-          <Text style={styles.sectionDescription}>
-            Adjust how strict the content filtering should be
-          </Text>
-          <View style={styles.sliderContainer}>
-            <View style={styles.sliderLabels}>
-              <Text style={styles.sliderLabel}>More Content</Text>
-              <Text style={styles.sliderValue}>{relevanceThreshold}%</Text>
-              <Text style={styles.sliderLabel}>More Relevant</Text>
+        <BentoItem span={2}>
+          <Card>
+            <Text style={styles.cardTitle}>Keywords</Text>
+            <Text style={styles.cardDescription}>Add anything more specific than a topic.</Text>
+            <View style={styles.keywordInput}>
+              <TextField
+                placeholder="For example, electric cars"
+                value={newKeyword}
+                onChangeText={setNewKeyword}
+                onSubmitEditing={addKeyword}
+                editable={!saving}
+              />
+              <IconButton
+                icon="add"
+                label="Add keyword"
+                variant="primary"
+                onPress={addKeyword}
+                disabled={!newKeyword.trim() || saving}
+              />
             </View>
+            {customKeywords.length > 0 && (
+              <View style={styles.chips}>
+                {customKeywords.map((keyword) => (
+                  <View key={keyword} style={[styles.chip, styles.keywordChip]}>
+                    <Text style={styles.chipText}>{keyword}</Text>
+                    <TouchableOpacity
+                      onPress={() => removeKeyword(keyword)}
+                      disabled={saving}
+                      hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${keyword}`}
+                    >
+                      <Ionicons name="close" size={16} color={colors.text.secondary} />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            )}
+          </Card>
+        </BentoItem>
+
+        <BentoItem span={2}>
+          <Card>
+            <View style={styles.thresholdHeader}>
+              <Text style={styles.cardTitle}>Relevance threshold</Text>
+              <Text style={styles.thresholdValue}>{relevanceThreshold}%</Text>
+            </View>
+            <Text style={styles.cardDescription}>{thresholdHint}</Text>
             <Slider
               style={styles.slider}
               minimumValue={0}
@@ -279,180 +274,92 @@ export default function PreferencesScreen() {
               minimumTrackTintColor={colors.accent.primary}
               maximumTrackTintColor={colors.border}
               thumbTintColor={colors.accent.primary}
+              accessibilityLabel="Relevance threshold"
             />
-            <Text style={styles.sliderHint}>
-              {relevanceThreshold < 20
-                ? 'Low threshold - includes more articles'
-                : relevanceThreshold <= 40
-                ? 'Balanced - good mix of quantity and relevance'
-                : 'High threshold - only highly relevant articles'}
-            </Text>
-          </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+            <View style={styles.sliderLabels}>
+              <Text style={styles.sliderLabel}>More articles</Text>
+              <Text style={styles.sliderLabel}>More relevant</Text>
+            </View>
+          </Card>
+        </BentoItem>
+      </BentoGrid>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background.primary,
-    paddingTop: 50,
-  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: colors.background.primary,
   },
-  loadingText: {
-    ...typography.body,
-    color: colors.text.secondary,
-    marginTop: spacing.md,
-  },
-  content: {
-    flex: 1,
-  },
-  section: {
-    padding: spacing.xl,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  sectionTitle: {
-    ...typography.h2,
-    color: colors.text.primary,
-    marginBottom: spacing.sm,
-  },
-  sectionDescription: {
-    ...typography.body,
-    color: colors.text.secondary,
-    marginBottom: spacing.lg,
-  },
-  statsCard: {
-    backgroundColor: colors.background.secondary,
-    borderRadius: borderRadius.lg,
-    padding: spacing.lg,
-  },
-  statRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-  },
-  statLabel: {
-    ...typography.body,
-    color: colors.text.secondary,
-  },
-  statValue: {
+  cardTitle: {
     ...typography.h3,
     color: colors.text.primary,
   },
-  noStatsText: {
-    ...typography.body,
+  cardDescription: {
+    ...typography.small,
     color: colors.text.secondary,
-    textAlign: 'center',
-    fontStyle: 'italic',
+    marginTop: 2,
   },
-  topicsGrid: {
+  chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+    marginTop: spacing.md,
   },
-  topicChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.background.secondary,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderRadius: borderRadius.full,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    gap: spacing.xs,
-  },
-  topicChipSelected: {
-    borderColor: colors.accent.primary,
-    backgroundColor: colors.background.selected,
-  },
-  topicChipText: {
-    ...typography.body,
-    color: colors.text.primary,
-  },
-  topicChipTextSelected: {
-    color: colors.accent.primary,
-    fontWeight: '600',
-  },
-  keywordInput: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  input: {
-    flex: 1,
-    backgroundColor: colors.background.secondary,
+  chip: {
+    minHeight: 40,
+    justifyContent: 'center',
+    backgroundColor: colors.background.field,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    ...typography.body,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: 14,
+  },
+  chipSelected: {
+    backgroundColor: colors.accent.primary,
+    borderColor: colors.accent.primary,
+  },
+  chipText: {
+    ...typography.caption,
     color: colors.text.primary,
   },
-  addButton: {
-    backgroundColor: colors.accent.primary,
-    width: 48,
-    height: 48,
-    borderRadius: borderRadius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  addButtonDisabled: {
-    opacity: 0.5,
-  },
-  keywordsList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+  chipTextSelected: {
+    color: colors.onAccent.primary,
   },
   keywordChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.background.secondary,
-    borderRadius: borderRadius.full,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
     gap: spacing.sm,
   },
-  keywordText: {
-    ...typography.body,
-    color: colors.text.primary,
+  keywordInput: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
   },
-  sliderContainer: {
-    backgroundColor: colors.background.secondary,
-    borderRadius: borderRadius.lg,
-    padding: spacing.lg,
-  },
-  sliderLabels: {
+  thresholdHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
+    alignItems: 'baseline',
   },
-  sliderLabel: {
-    ...typography.caption,
-    color: colors.text.secondary,
-  },
-  sliderValue: {
+  thresholdValue: {
     ...typography.h2,
+    fontVariant: ['tabular-nums'],
     color: colors.accent.primary,
   },
   slider: {
     width: '100%',
     height: 40,
+    marginTop: spacing.md,
   },
-  sliderHint: {
-    ...typography.caption,
+  sliderLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sliderLabel: {
+    ...typography.small,
     color: colors.text.secondary,
-    textAlign: 'center',
-    marginTop: spacing.sm,
   },
 });

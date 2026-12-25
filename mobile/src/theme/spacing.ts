@@ -9,7 +9,16 @@ export const spacing = {
 
 export const borderRadius = {
   sm: 8,
-  md: 12,
-  lg: 16,
+  md: 12, // Buttons and fields
+  lg: 24, // Cards
   full: 9999,
+};
+
+/** Shared by every bento grid, so cards line up the same way on each screen */
+export const layout = {
+  gap: 16,
+  cardPadding: 20,
+  pagePadding: 24,
+  maxWidth: 960,
+  wideBreakpoint: 768,
 };

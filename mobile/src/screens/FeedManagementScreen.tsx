@@ -2,134 +2,141 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
-  TextInput,
-  TouchableOpacity,
-  FlatList,
   StyleSheet,
-  Alert,
   ActivityIndicator,
-  SafeAreaView,
   Modal,
+  RefreshControl,
   ScrollView,
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useApiCall } from '../hooks/useApiCall';
 import { feedsApi, Feed, PopularFeed } from '../utils/apiClient';
-import { Card, Button } from '../components';
-import { colors, typography, spacing, borderRadius } from '../theme';
+import {
+  BentoGrid,
+  BentoItem,
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  Notice,
+  OptionCard,
+  Screen,
+  ScreenHeader,
+  StatCard,
+  TextField,
+} from '../components';
+import { colors, typography, spacing, layout } from '../theme';
+import { formatDay, hostName } from '../utils/format';
+
+interface Message {
+  tone: 'error' | 'success';
+  text: string;
+}
 
 export default function FeedManagementScreen() {
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [popularFeeds, setPopularFeeds] = useState<PopularFeed[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [newFeedUrl, setNewFeedUrl] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [showPopularFeeds, setShowPopularFeeds] = useState(false);
-  const { makeApiCall, loading } = useApiCall();
+  const [message, setMessage] = useState<Message | null>(null);
+  const [popularError, setPopularError] = useState('');
+  /** URL being added, or id of the feed being removed */
+  const [busy, setBusy] = useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const { makeApiCall } = useApiCall();
 
   useEffect(() => {
-    console.log('FeedManagementScreen mounted');
     loadFeeds();
     loadPopularFeeds();
   }, []);
 
   const loadFeeds = async () => {
-    console.log('Loading feeds...');
-    const result = await makeApiCall(
-      () => feedsApi.list(),
-      { showExpiredAlert: true }
-    );
-
-    console.log('Load feeds result:', result);
-    if (result) {
-      setFeeds(result.feeds);
+    try {
+      const result = await makeApiCall(() => feedsApi.list(), { showExpiredAlert: true });
+      if (result) {
+        setFeeds(result.feeds);
+      }
+    } catch (error) {
+      console.error('Failed to load feeds:', error);
+      setMessage({ tone: 'error', text: 'Your feeds could not be loaded.' });
+    } finally {
+      setLoaded(true);
     }
   };
 
   const loadPopularFeeds = async () => {
-    console.log('Loading popular feeds...');
-    const result = await makeApiCall(
-      () => feedsApi.listPopular(),
-      { showExpiredAlert: true }
-    );
+    try {
+      const result = await makeApiCall(() => feedsApi.listPopular(), { showExpiredAlert: true });
+      if (result) {
+        setPopularFeeds(result.feeds);
+      }
+    } catch (error) {
+      console.error('Failed to load popular feeds:', error);
+    }
+  };
 
-    console.log('Load popular feeds result:', result);
-    if (result) {
-      setPopularFeeds(result.feeds);
+  /** Resolves to false when the feed could not be added */
+  const addFeed = async (url: string): Promise<boolean> => {
+    setBusy(url);
+    try {
+      const result = await makeApiCall(() => feedsApi.add(url), { showExpiredAlert: true });
+      if (!result) return false;
+      await loadFeeds();
+      return true;
+    } catch (error) {
+      console.error('Failed to add feed:', error);
+      return false;
+    } finally {
+      setBusy(null);
     }
   };
 
   const handleAddFeed = async () => {
-    if (!newFeedUrl.trim()) {
-      Alert.alert('Error', 'Please enter a valid RSS feed URL');
-      return;
-    }
-
+    const url = newFeedUrl.trim();
+    if (!url) return;
     try {
-      new URL(newFeedUrl);
+      new URL(url);
     } catch {
-      Alert.alert('Error', 'Please enter a valid URL');
+      setMessage({ tone: 'error', text: 'Enter a full address, starting with https://' });
       return;
     }
 
-    console.log('Adding feed:', newFeedUrl);
-    
-    const result = await makeApiCall(
-      () => feedsApi.add(newFeedUrl),
-      { showExpiredAlert: true }
-    );
-
-    console.log('Add feed result:', result);
-
-    if (result) {
+    if (await addFeed(url)) {
       setNewFeedUrl('');
-      await loadFeeds();
-      Alert.alert('Success', 'Feed added successfully');
+      setMessage({ tone: 'success', text: `${hostName(url)} added.` });
     } else {
-      Alert.alert('Error', 'Failed to add feed. Check console for details.');
+      setMessage({
+        tone: 'error',
+        text: 'This feed could not be added. Check that the address is an RSS feed you do not have yet.',
+      });
     }
   };
 
-  const handleAddPopularFeed = async (feedUrl: string, feedName: string) => {
-    console.log('Adding popular feed:', feedUrl);
-    
-    const result = await makeApiCall(
-      () => feedsApi.add(feedUrl),
-      { showExpiredAlert: true }
-    );
-
-    console.log('Add popular feed result:', result);
-
-    if (result) {
-      await loadFeeds();
-      setShowPopularFeeds(false);
-      Alert.alert('Success', `${feedName} added successfully`);
-    } else {
-      Alert.alert('Error', 'Failed to add feed. It may already be in your list.');
+  const handleAddPopularFeed = async (feed: PopularFeed) => {
+    setPopularError('');
+    if (!(await addFeed(feed.url))) {
+      setPopularError(`${feed.name} could not be added. Please try again.`);
     }
   };
 
-  const handleDeleteFeed = async (feedId: string, url: string) => {
-    Alert.alert(
-      'Delete Feed',
-      `Remove ${url}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            const result = await makeApiCall(
-              () => feedsApi.delete(feedId),
-              { showExpiredAlert: true }
-            );
-
-            if (result) {
-              await loadFeeds();
-            }
-          },
-        },
-      ]
-    );
+  const handleDeleteFeed = async (feedId: string) => {
+    setBusy(feedId);
+    try {
+      const result = await makeApiCall(() => feedsApi.delete(feedId), { showExpiredAlert: true });
+      if (result) {
+        setMessage(null);
+        await loadFeeds();
+      }
+    } catch (error) {
+      console.error('Failed to delete feed:', error);
+      setMessage({ tone: 'error', text: 'This feed could not be removed. Please try again.' });
+    } finally {
+      setBusy(null);
+      setConfirmingId(null);
+    }
   };
 
   const handleRefresh = async () => {
@@ -138,129 +145,132 @@ export default function FeedManagementScreen() {
     setRefreshing(false);
   };
 
-  const renderFeedItem = ({ item }: { item: Feed }) => (
-    <Card style={styles.feedCard}>
-      <View style={styles.feedContent}>
-        <View style={styles.feedInfo}>
-          <Text style={styles.feedUrl} numberOfLines={2}>
-            {item.url}
+  const openPopularFeeds = () => {
+    setPopularError('');
+    setShowPopularFeeds(true);
+  };
+
+  const renderFeed = (feed: Feed) => {
+    const popular = popularFeeds.find((item) => item.url === feed.url);
+    const name = popular?.name ?? hostName(feed.url);
+
+    if (confirmingId === feed.feed_id) {
+      return (
+        <Card style={styles.feedCard}>
+          <Text style={styles.feedName} numberOfLines={2}>
+            Remove {name}?
           </Text>
-          <Text style={styles.feedDate}>
-            Added {new Date(item.created_at).toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-            })}
+          <View style={styles.confirmButtons}>
+            <Button
+              title="Remove"
+              size="small"
+              onPress={() => handleDeleteFeed(feed.feed_id)}
+              loading={busy === feed.feed_id}
+            />
+            <Button
+              title="Keep"
+              size="small"
+              variant="secondary"
+              onPress={() => setConfirmingId(null)}
+              disabled={busy === feed.feed_id}
+            />
+          </View>
+        </Card>
+      );
+    }
+
+    return (
+      <Card style={styles.feedCard}>
+        <View>
+          <Text style={styles.feedName} numberOfLines={2}>
+            {name}
+          </Text>
+          <Text style={[styles.feedDetail, popular && styles.feedCategory]} numberOfLines={1}>
+            {popular ? popular.category : feed.url.replace(/^https?:\/\/(www\.)?/, '')}
           </Text>
         </View>
-        <TouchableOpacity
-          style={styles.deleteButton}
-          onPress={() => handleDeleteFeed(item.feed_id, item.url)}
-        >
-          <Ionicons name="trash-outline" size={20} color={colors.status.error} />
-        </TouchableOpacity>
-      </View>
-    </Card>
-  );
-
-  const renderPopularFeedItem = ({ item }: { item: PopularFeed }) => {
-    const isAdded = feeds.some(feed => feed.url === item.url);
-    
-    return (
-      <Card style={styles.popularFeedCard}>
-        <View style={styles.popularFeedContent}>
-          <View style={styles.popularFeedInfo}>
-            <Text style={styles.popularFeedName}>{item.name}</Text>
-            <Text style={styles.popularFeedCategory}>{item.category.toUpperCase()}</Text>
-            <Text style={styles.popularFeedDescription} numberOfLines={2}>
-              {item.description}
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={[styles.addButton, isAdded && styles.addButtonDisabled]}
-            onPress={() => !isAdded && handleAddPopularFeed(item.url, item.name)}
-            disabled={isAdded}
-          >
-            <Ionicons 
-              name={isAdded ? "checkmark-circle" : "add-circle-outline"} 
-              size={28} 
-              color={isAdded ? colors.text.secondary : colors.accent.primary} 
-            />
-          </TouchableOpacity>
+        <View style={styles.feedFooter}>
+          <Text style={styles.feedDate}>Added {formatDay(feed.created_at).toLowerCase()}</Text>
+          <IconButton
+            icon="trash-outline"
+            label={`Remove ${name}`}
+            variant="ghost"
+            onPress={() => setConfirmingId(feed.feed_id)}
+          />
         </View>
       </Card>
     );
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Manage Feeds</Text>
-      </View>
+    <Screen
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          tintColor={colors.accent.primary}
+        />
+      }
+    >
+      <ScreenHeader title="Feeds" subtitle="The sources behind your briefings" />
+      {message ? <Notice tone={message.tone} message={message.text} /> : null}
 
-      <View style={styles.addFeedSection}>
-        <Card style={styles.addFeedCard}>
-          <Text style={styles.sectionTitle}>Add RSS Feed</Text>
-          
-          <View style={styles.popularFeedsButton}>
-            <Button
-              title="Browse Popular Feeds"
-              onPress={() => setShowPopularFeeds(true)}
-              fullWidth
+      <BentoGrid>
+        <BentoItem>
+          <Card tone="navy" onPress={openPopularFeeds} accessibilityLabel="Browse popular feeds">
+            <Ionicons
+              name="compass-outline"
+              size={20}
+              color={colors.onAccent.secondary}
+              style={styles.browseIcon}
             />
-          </View>
-          
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>OR</Text>
-            <View style={styles.dividerLine} />
-          </View>
-          
-          <TextInput
-            style={styles.input}
-            placeholder="Enter RSS feed URL"
-            placeholderTextColor={colors.text.secondary}
-            value={newFeedUrl}
-            onChangeText={setNewFeedUrl}
-            autoCapitalize="none"
-            keyboardType="url"
-            editable={!loading}
-          />
-          <Button
-            title="Add Custom Feed"
-            onPress={handleAddFeed}
-            disabled={loading || !newFeedUrl.trim()}
-            loading={loading}
-            fullWidth
-          />
-        </Card>
-      </View>
+            <Text style={styles.browseTitle}>Browse popular feeds</Text>
+          </Card>
+        </BentoItem>
+        <BentoItem>
+          <StatCard icon="newspaper-outline" value={feeds.length} label="Following" />
+        </BentoItem>
+        <BentoItem span={2}>
+          <Card>
+            <Text style={styles.cardTitle}>Add your own</Text>
+            <View style={styles.addRow}>
+              <TextField
+                placeholder="RSS feed address"
+                value={newFeedUrl}
+                onChangeText={setNewFeedUrl}
+                onSubmitEditing={handleAddFeed}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                editable={!busy}
+              />
+              <IconButton
+                icon="add"
+                label="Add feed"
+                variant="primary"
+                onPress={handleAddFeed}
+                disabled={!!busy || !newFeedUrl.trim()}
+              />
+            </View>
+          </Card>
+        </BentoItem>
+      </BentoGrid>
 
-      {loading && feeds.length === 0 ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.accent.primary} />
-        </View>
+      <Text style={styles.sectionTitle}>Your feeds</Text>
+      {!loaded ? (
+        <ActivityIndicator size="large" color={colors.accent.primary} style={styles.loading} />
+      ) : feeds.length === 0 ? (
+        <EmptyState
+          icon="newspaper-outline"
+          title="No feeds yet"
+          message="Follow at least one feed so there is news to build a briefing from."
+        />
       ) : (
-        <View style={styles.feedsSection}>
-          <Text style={styles.sectionTitle}>Your Feeds</Text>
-          <FlatList
-            data={feeds}
-            renderItem={renderFeedItem}
-            keyExtractor={(item) => item.feed_id}
-            contentContainerStyle={styles.listContainer}
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            showsVerticalScrollIndicator={false}
-            ListEmptyComponent={
-              <View style={styles.emptyContainer}>
-                <Ionicons name="newspaper-outline" size={64} color={colors.text.secondary} />
-                <Text style={styles.emptyText}>No feeds added yet</Text>
-                <Text style={styles.emptySubtext}>
-                  Add your first RSS feed to get started
-                </Text>
-              </View>
-            }
-          />
-        </View>
+        <BentoGrid>
+          {feeds.map((feed) => (
+            <BentoItem key={feed.feed_id}>{renderFeed(feed)}</BentoItem>
+          ))}
+        </BentoGrid>
       )}
 
       <Modal
@@ -269,205 +279,132 @@ export default function FeedManagementScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setShowPopularFeeds(false)}
       >
-        <SafeAreaView style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Popular Feeds</Text>
-            <TouchableOpacity
-              style={styles.closeButton}
-              onPress={() => setShowPopularFeeds(false)}
-            >
-              <Ionicons name="close" size={28} color={colors.text.primary} />
-            </TouchableOpacity>
-          </View>
-          
-          <FlatList
-            data={popularFeeds}
-            renderItem={renderPopularFeedItem}
-            keyExtractor={(item) => item.feed_id}
-            contentContainerStyle={styles.modalListContainer}
-            showsVerticalScrollIndicator={false}
-          />
-        </SafeAreaView>
+        {/* A modal is its own window, so it needs its own safe area */}
+        <SafeAreaProvider>
+          <SafeAreaView style={styles.modal} edges={['top']}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle} accessibilityRole="header">
+                Popular feeds
+              </Text>
+              <Button title="Done" size="small" onPress={() => setShowPopularFeeds(false)} />
+            </View>
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              {popularError ? <Notice message={popularError} /> : null}
+              {popularFeeds.length === 0 ? (
+                <Notice
+                  message="Popular feeds could not be loaded."
+                  actionLabel="Try again"
+                  onAction={loadPopularFeeds}
+                />
+              ) : null}
+              <BentoGrid>
+                {popularFeeds.map((feed) => {
+                  const added = feeds.some((item) => item.url === feed.url);
+                  return (
+                    <BentoItem key={feed.feed_id}>
+                      <OptionCard
+                        title={feed.name}
+                        category={feed.category}
+                        description={feed.description}
+                        selected={added}
+                        onPress={() => handleAddPopularFeed(feed)}
+                        disabled={added || !!busy}
+                        loading={busy === feed.url}
+                      />
+                    </BentoItem>
+                  );
+                })}
+              </BentoGrid>
+            </ScrollView>
+          </SafeAreaView>
+        </SafeAreaProvider>
       </Modal>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background.primary,
+  browseIcon: {
+    marginBottom: spacing.md,
   },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: 50,
-    paddingBottom: spacing.lg,
+  browseTitle: {
+    ...typography.h3,
+    color: colors.onAccent.primary,
   },
-  headerTitle: {
-    ...typography.h1,
+  cardTitle: {
+    ...typography.h3,
     color: colors.text.primary,
+    marginBottom: spacing.md,
   },
-  addFeedSection: {
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  addFeedCard: {
-    padding: spacing.lg,
+  addRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   sectionTitle: {
     ...typography.h2,
     color: colors.text.primary,
+    marginTop: spacing.xxl,
     marginBottom: spacing.md,
   },
-  input: {
-    backgroundColor: colors.background.primary,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    ...typography.body,
-    color: colors.text.primary,
-    marginBottom: spacing.md,
-  },
-  feedsSection: {
-    flex: 1,
-    paddingHorizontal: spacing.lg,
-  },
-  listContainer: {
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
-    flexGrow: 1,
+  loading: {
+    marginTop: spacing.xl,
   },
   feedCard: {
-    marginBottom: spacing.md,
+    minHeight: 124,
+    justifyContent: 'space-between',
   },
-  feedContent: {
+  feedName: {
+    ...typography.h3,
+    color: colors.text.primary,
+  },
+  feedDetail: {
+    ...typography.small,
+    color: colors.text.secondary,
+    marginTop: 2,
+  },
+  feedCategory: {
+    textTransform: 'capitalize',
+  },
+  feedFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  feedInfo: {
-    flex: 1,
-    marginRight: spacing.md,
-  },
-  feedUrl: {
-    ...typography.body,
-    color: colors.text.primary,
-    marginBottom: spacing.xs,
+    marginRight: -6,
+    marginBottom: -6,
   },
   feedDate: {
-    ...typography.caption,
+    ...typography.small,
     color: colors.text.secondary,
+    flexShrink: 1,
   },
-  deleteButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+  confirmButtons: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: spacing.xxl * 2,
-  },
-  emptyText: {
-    ...typography.h2,
-    color: colors.text.secondary,
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  emptySubtext: {
-    ...typography.body,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    opacity: 0.7,
-  },
-  popularFeedsButton: {
-    marginBottom: spacing.md,
-  },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: spacing.md,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  dividerText: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    marginHorizontal: spacing.md,
-  },
-  modalContainer: {
+  modal: {
     flex: 1,
     backgroundColor: colors.background.primary,
   },
   modalHeader: {
+    width: '100%',
+    maxWidth: layout.maxWidth,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    paddingHorizontal: layout.pagePadding,
+    paddingVertical: spacing.md,
   },
   modalTitle: {
-    ...typography.h1,
-    color: colors.text.primary,
-  },
-  closeButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalListContainer: {
-    padding: spacing.lg,
-  },
-  popularFeedCard: {
-    marginBottom: spacing.md,
-  },
-  popularFeedContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  popularFeedInfo: {
-    flex: 1,
-    marginRight: spacing.md,
-  },
-  popularFeedName: {
     ...typography.h2,
     color: colors.text.primary,
-    marginBottom: spacing.xs,
-    fontSize: 18,
   },
-  popularFeedCategory: {
-    ...typography.caption,
-    color: colors.accent.primary,
-    marginBottom: spacing.xs,
-    fontWeight: '600',
-  },
-  popularFeedDescription: {
-    ...typography.body,
-    color: colors.text.secondary,
-    fontSize: 13,
-  },
-  addButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addButtonDisabled: {
-    opacity: 0.5,
+  modalContent: {
+    width: '100%',
+    maxWidth: layout.maxWidth,
+    alignSelf: 'center',
+    paddingHorizontal: layout.pagePadding,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl,
   },
 });

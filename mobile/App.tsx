@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Image, Animated } from 'react-native';
+import { View, StyleSheet, Animated } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/contexts/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
+import { Logo } from './src/components';
+import { colors } from './src/theme';
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
@@ -31,23 +33,19 @@ export default function App() {
   if (showSplash) {
     return (
       <Animated.View style={[styles.splashContainer, { opacity: fadeAnim }]}>
-        <Image
-          source={require('./assets/radiai_icon.png')}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-        <StatusBar style="light" />
+        <Logo size={64} />
+        <StatusBar style="dark" />
       </Animated.View>
     );
   }
-  
+
   return (
     <SafeAreaProvider>
       <View style={styles.wrapper}>
         <AuthProvider>
           <AppNavigator />
         </AuthProvider>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
       </View>
     </SafeAreaProvider>
   );
@@ -59,12 +57,8 @@ const styles = StyleSheet.create({
   },
   splashContainer: {
     flex: 1,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: colors.background.primary,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  logo: {
-    width: 200,
-    height: 200,
   },
 });
