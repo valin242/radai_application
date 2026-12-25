@@ -1,38 +1,56 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  FlatList,
-  StyleSheet,
-  ActivityIndicator,
-  StatusBar,
-  Platform,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApiCall } from '../hooks/useApiCall';
 import { episodesApi, Episode } from '../utils/apiClient';
-import { Card, PlayButton } from '../components';
-import { colors, typography, spacing } from '../theme';
+import {
+  BentoGrid,
+  BentoItem,
+  Card,
+  EmptyState,
+  Notice,
+  PlayButton,
+  ScreenHeader,
+  StatCard,
+  StoryList,
+  Waveform,
+  useBentoColumns,
+} from '../components';
+import { colors, typography, spacing, layout } from '../theme';
+import {
+  briefingTitle,
+  formatDay,
+  formatDuration,
+  formatLongDate,
+  formatTimeOfDay,
+  pluralize,
+} from '../utils/format';
 
 export default function EpisodeListScreen({ navigation }: any) {
   const [episodes, setEpisodes] = useState<Episode[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const { makeApiCall, loading } = useApiCall();
+  const [failed, setFailed] = useState(false);
+  const { makeApiCall } = useApiCall();
+  const insets = useSafeAreaInsets();
+  const columns = useBentoColumns();
 
   useEffect(() => {
     loadEpisodes();
   }, []);
 
   const loadEpisodes = async () => {
-    const result = await makeApiCall(
-      () => episodesApi.list(),
-      { showExpiredAlert: true }
-    );
-
-    if (result) {
-      console.log('Episodes loaded:', JSON.stringify(result.episodes, null, 2));
-      setEpisodes(result.episodes);
+    try {
+      const result = await makeApiCall(() => episodesApi.list(), { showExpiredAlert: true });
+      if (result) {
+        setEpisodes(result.episodes);
+      }
+      setFailed(false);
+    } catch (error) {
+      console.error('Failed to load episodes:', error);
+      setFailed(true);
+    } finally {
+      setLoaded(true);
     }
   };
 
@@ -42,95 +60,12 @@ export default function EpisodeListScreen({ navigation }: any) {
     setRefreshing(false);
   };
 
-  const handleSelectEpisode = (episode: Episode) => {
-    navigation.navigate('AudioPlayer', { episode });
+  // The player gets the whole list, so it can skip to the next or previous briefing
+  const openEpisode = (episode: Episode) => {
+    navigation.navigate('AudioPlayer', { episodes, index: episodes.indexOf(episode) });
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    if (date.toDateString() === today.toDateString()) {
-      return 'Today';
-    } else if (date.toDateString() === yesterday.toDateString()) {
-      return 'Yesterday';
-    }
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  };
-
-  const formatDuration = (minutes: number) => {
-    if (minutes < 60) {
-      return `${minutes} min`;
-    }
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return `${hours}h ${mins}m`;
-  };
-
-  const extractKeywords = (scriptText?: string): string => {
-    if (!scriptText) return 'No preview available';
-    
-    // Extract first 120-150 characters as a preview
-    const preview = scriptText.slice(0, 150).trim();
-    const lastSpace = preview.lastIndexOf(' ');
-    
-    // Cut at last complete word
-    return lastSpace > 100 ? preview.slice(0, lastSpace) + '...' : preview + '...';
-  };
-
-  const renderEpisodeItem = ({ item, index }: { item: Episode; index: number }) => (
-    <TouchableOpacity
-      onPress={() => handleSelectEpisode(item)}
-      activeOpacity={0.9}
-    >
-      <Card style={index === 0 ? [styles.episodeCard, styles.featuredCard] : styles.episodeCard}>
-        <View style={styles.episodeContent}>
-          <View style={styles.episodeInfo}>
-            <Text style={index === 0 ? [styles.episodeTitle, styles.featuredTitle] : styles.episodeTitle}>
-              {index === 0 ? 'Your Morning Briefing' : 'Daily Briefing'}
-            </Text>
-            <View style={styles.metadata}>
-              <Text style={styles.metadataText}>{formatDate(item.created_at)}</Text>
-              <View style={styles.dot} />
-              <Text style={styles.metadataText}>{formatDuration(item.duration_minutes)}</Text>
-              {item.articles && item.articles.length > 0 && (
-                <>
-                  <View style={styles.dot} />
-                  <Text style={styles.metadataText}>{item.articles.length} articles</Text>
-                </>
-              )}
-            </View>
-            {item.articles && item.articles.length > 0 ? (
-              <View style={styles.articleList}>
-                {item.articles.slice(0, 3).map((article, idx) => (
-                  <View key={idx} style={styles.articleItem}>
-                    <Text style={styles.bullet}>•</Text>
-                    <Text style={styles.articleTitle} numberOfLines={1}>
-                      {article.title}
-                    </Text>
-                  </View>
-                ))}
-                {item.articles.length > 3 && (
-                  <Text style={styles.moreArticles}>
-                    +{item.articles.length - 3} more
-                  </Text>
-                )}
-              </View>
-            ) : item.script_text ? (
-              <Text style={styles.scriptPreview} numberOfLines={2}>
-                {extractKeywords(item.script_text)}
-              </Text>
-            ) : null}
-          </View>
-          <PlayButton size="small" isPlaying={false} onPress={() => handleSelectEpisode(item)} />
-        </View>
-      </Card>
-    </TouchableOpacity>
-  );
-
-  if (loading && episodes.length === 0) {
+  if (!loaded) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={colors.accent.primary} />
@@ -138,40 +73,127 @@ export default function EpisodeListScreen({ navigation }: any) {
     );
   }
 
-  return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.background.primary} />
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Your Briefings</Text>
-      </View>
+  const [latest, ...earlier] = episodes;
+  const latestStories = latest?.articles ?? [];
 
-      <FlatList
-        data={episodes}
-        renderItem={renderEpisodeItem}
-        keyExtractor={(item) => item.episode_id}
-        contentContainerStyle={styles.listContainer}
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Ionicons name="radio-outline" size={64} color={colors.text.secondary} />
-            <Text style={styles.emptyText}>No episodes yet</Text>
-            <Text style={styles.emptySubtext}>
-              Episodes are generated daily from your RSS feeds
-            </Text>
-          </View>
-        }
-      />
-    </View>
+  const header = (
+    <>
+      <ScreenHeader title="Your briefings" subtitle={formatLongDate(new Date())} />
+      {failed ? (
+        <Notice
+          message="Your briefings could not be loaded."
+          actionLabel="Try again"
+          onAction={loadEpisodes}
+        />
+      ) : null}
+
+      {latest ? (
+        <BentoGrid>
+          <BentoItem span={2}>
+            <Card
+              tone="navy"
+              onPress={() => openEpisode(latest)}
+              accessibilityLabel={`Play ${briefingTitle(latest.created_at)}`}
+              style={styles.latest}
+            >
+              <View>
+                <Text style={styles.latestTitle}>{briefingTitle(latest.created_at)}</Text>
+                <Text style={styles.latestTime}>Ready at {formatTimeOfDay(latest.created_at)}</Text>
+              </View>
+              <View style={styles.latestAction}>
+                <PlayButton size="medium" tone="white" />
+                <Text style={styles.latestActionText}>Listen now</Text>
+                <View style={styles.latestWaveform}>
+                  <Waveform isPlaying={false} compact />
+                </View>
+              </View>
+            </Card>
+          </BentoItem>
+          <BentoItem>
+            <StatCard
+              icon="time-outline"
+              value={formatDuration(latest.duration_minutes)}
+              label="Listening time"
+            />
+          </BentoItem>
+          <BentoItem>
+            <StatCard icon="newspaper-outline" value={latestStories.length} label="Stories" />
+          </BentoItem>
+          {latestStories.length > 0 ? (
+            <BentoItem span={2} wideSpan={4}>
+              <Card>
+                <Text style={styles.cardTitle}>In this briefing</Text>
+                <StoryList stories={latestStories} limit={4} />
+              </Card>
+            </BentoItem>
+          ) : null}
+        </BentoGrid>
+      ) : failed ? null : (
+        <EmptyState
+          icon="radio-outline"
+          title="No briefings yet"
+          message="A new one is made every day from the feeds you follow."
+        />
+      )}
+
+      {earlier.length > 0 ? <Text style={styles.sectionTitle}>Earlier</Text> : null}
+    </>
+  );
+
+  return (
+    <FlatList
+      // The number of columns can only change on a new list
+      key={columns}
+      numColumns={columns}
+      style={styles.page}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }]}
+      data={earlier}
+      keyExtractor={(item) => item.episode_id}
+      ListHeaderComponent={header}
+      columnWrapperStyle={styles.row}
+      renderItem={({ item }) => (
+        <BentoItem>
+          <Card
+            onPress={() => openEpisode(item)}
+            accessibilityLabel={`Play ${briefingTitle(item.created_at)}`}
+          >
+            <Text style={styles.episodeDay}>{formatDay(item.created_at)}</Text>
+            <Text style={styles.episodeTime}>{formatTimeOfDay(item.created_at)}</Text>
+            <View style={styles.episodeFooter}>
+              <View style={styles.episodeMeta}>
+                <Text style={styles.episodeMetaText}>{formatDuration(item.duration_minutes)}</Text>
+                <Text style={styles.episodeMetaText}>
+                  {pluralize(item.articles?.length ?? 0, 'story', 'stories')}
+                </Text>
+              </View>
+              <PlayButton size="small" />
+            </View>
+          </Card>
+        </BentoItem>
+      )}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          tintColor={colors.accent.primary}
+        />
+      }
+      showsVerticalScrollIndicator={false}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  page: {
     flex: 1,
     backgroundColor: colors.background.primary,
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+  },
+  content: {
+    width: '100%',
+    maxWidth: layout.maxWidth,
+    alignSelf: 'center',
+    paddingHorizontal: layout.pagePadding,
+    paddingBottom: spacing.xl,
   },
   centerContainer: {
     flex: 1,
@@ -179,110 +201,66 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.background.primary,
   },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
+  row: {
+    marginHorizontal: -layout.gap / 2,
   },
-  headerTitle: {
-    ...typography.h1,
-    color: colors.text.primary,
-  },
-  listContainer: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
-    flexGrow: 1,
-  },
-  episodeCard: {
-    marginBottom: spacing.md,
-  },
-  featuredCard: {
-    backgroundColor: colors.background.secondary,
-    borderWidth: 1,
-    borderColor: colors.accent.primary + '20',
-  },
-  episodeContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  latest: {
     justifyContent: 'space-between',
+    gap: spacing.xl,
+    padding: spacing.lg,
   },
-  episodeInfo: {
-    flex: 1,
-    marginRight: spacing.md,
+  latestTitle: {
+    ...typography.h1,
+    color: colors.onAccent.primary,
   },
-  episodeTitle: {
-    ...typography.h2,
-    color: colors.text.primary,
-    marginBottom: spacing.sm,
+  latestTime: {
+    ...typography.caption,
+    color: colors.onAccent.secondary,
+    marginTop: spacing.xs,
   },
-  featuredTitle: {
-    fontSize: 24,
-  },
-  metadata: {
+  latestAction: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
   },
-  metadataText: {
-    ...typography.caption,
-    color: colors.text.secondary,
+  latestActionText: {
+    ...typography.h3,
+    color: colors.onAccent.primary,
   },
-  dot: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: colors.text.secondary,
-    marginHorizontal: spacing.sm,
+  latestWaveform: {
+    flex: 1,
+    height: 56,
   },
-  scriptPreview: {
-    ...typography.body,
-    color: colors.text.secondary,
-    marginTop: spacing.sm,
-    lineHeight: 20,
-    opacity: 0.85,
-  },
-  articleList: {
-    marginTop: spacing.md,
-  },
-  articleItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+  cardTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
     marginBottom: spacing.xs,
   },
-  bullet: {
-    ...typography.body,
-    color: colors.accent.primary,
-    marginRight: spacing.sm,
-    lineHeight: 20,
+  sectionTitle: {
+    ...typography.h2,
+    color: colors.text.primary,
+    marginTop: spacing.xxl,
+    marginBottom: spacing.md,
   },
-  articleTitle: {
-    ...typography.body,
-    color: colors.text.secondary,
-    flex: 1,
-    lineHeight: 20,
+  episodeDay: {
+    ...typography.h3,
+    color: colors.text.primary,
   },
-  moreArticles: {
+  episodeTime: {
     ...typography.small,
     color: colors.text.secondary,
-    fontStyle: 'italic',
-    marginTop: spacing.xs,
-    marginLeft: spacing.md,
   },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: spacing.xxl * 2,
-  },
-  emptyText: {
-    ...typography.h2,
-    color: colors.text.secondary,
+  episodeFooter: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
     marginTop: spacing.lg,
-    marginBottom: spacing.sm,
   },
-  emptySubtext: {
-    ...typography.body,
+  episodeMeta: {
+    flexShrink: 1,
+  },
+  episodeMetaText: {
+    ...typography.small,
     color: colors.text.secondary,
-    textAlign: 'center',
-    opacity: 0.7,
   },
 });

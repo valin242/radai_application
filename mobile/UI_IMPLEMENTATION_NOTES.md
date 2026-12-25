@@ -5,17 +5,17 @@
 Your RadiAi mobile app now has a complete, premium UI with:
 
 ### Design System
-- **Dark theme** with deep navy (#0F172A) background
-- **Muted blue** (#3B82F6) accent colors
+- **White background** with navy (#1E3A8A) accents
+- **Bento grid** of uniform cards, see `README_UI_DESIGN.md`
 - **Clean typography** with proper hierarchy
 - **Consistent spacing** (4-48px system)
 - **Reusable components** (Card, PlayButton, Waveform, ProgressBar)
 
 ### Screens Implemented
-1. **Login Screen** (`LoginScreen.simple.tsx`) - Dark theme with RadiAi branding
+1. **Login Screen** (`LoginScreen.simple.tsx`) - White and navy, with RadiAi branding
 2. **Signup Screen** (`SignupScreen.simple.tsx`) - Account creation flow
 3. **Episode List Screen** - Shows your daily briefings with play buttons
-4. **Audio Player Screen** - Full player with waveform, controls, speed adjustment
+4. **Audio Player Screen** - Full player with flowing waves, 15s/30s and briefing skips, expanding speed button
 5. **Feed Management Screen** - Add/remove RSS feeds
 
 ### Navigation
@@ -42,7 +42,7 @@ mobile/src/
 │   ├── Button.tsx      # Custom button (fixed)
 │   ├── Card.tsx        # Container component
 │   ├── PlayButton.tsx  # Audio play/pause button
-│   ├── Waveform.tsx    # Animated waveform
+│   ├── Waveform.tsx    # Flowing waves (react-native-svg)
 │   └── ProgressBar.tsx # Seekable progress bar
 ├── theme/              # Design tokens
 │   ├── colors.ts       # Color palette

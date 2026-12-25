@@ -30,10 +30,21 @@ export const Button: React.FC<ButtonProps> = ({
   fullWidth = false,
   style,
 }) => {
-  const variantStyle = variant === 'primary' ? styles.primary : variant === 'secondary' ? styles.secondary : styles.ghost;
-  const sizeStyle = size === 'small' ? styles.small : size === 'large' ? styles.large : styles.medium;
-  const textStyle = variant === 'primary' ? styles.primaryText : variant === 'secondary' ? styles.secondaryText : styles.ghostText;
-  
+  const variantStyle =
+    variant === 'primary'
+      ? styles.primary
+      : variant === 'secondary'
+        ? styles.secondary
+        : styles.ghost;
+  const sizeStyle =
+    size === 'small' ? styles.small : size === 'large' ? styles.large : styles.medium;
+  const textStyle =
+    variant === 'primary'
+      ? styles.primaryText
+      : variant === 'secondary'
+        ? styles.secondaryText
+        : styles.ghostText;
+
   return (
     <TouchableOpacity
       style={[
@@ -47,11 +58,15 @@ export const Button: React.FC<ButtonProps> = ({
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? colors.text.primary : colors.accent.primary} />
+        <ActivityIndicator
+          color={variant === 'primary' ? colors.onAccent.primary : colors.accent.primary}
+        />
       ) : (
-        <Text style={[styles.text, textStyle]}>{title}</Text>
+        <Text style={[styles.text, size === 'small' && styles.smallText, textStyle]}>{title}</Text>
       )}
     </TouchableOpacity>
   );
@@ -67,7 +82,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent.primary,
   },
   secondary: {
-    backgroundColor: colors.background.secondary,
+    backgroundColor: colors.background.primary,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -75,32 +90,36 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   small: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+    minHeight: 36,
+    paddingHorizontal: 12,
   },
   medium: {
-    paddingVertical: spacing.md,
+    minHeight: 48,
     paddingHorizontal: spacing.lg,
   },
   large: {
-    paddingVertical: spacing.lg,
+    minHeight: 56,
     paddingHorizontal: spacing.xl,
   },
   fullWidth: {
     width: '100%',
   },
   disabled: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
   text: {
     ...typography.body,
     fontWeight: '600',
   },
+  smallText: {
+    ...typography.caption,
+    fontWeight: '600',
+  },
   primaryText: {
-    color: colors.text.primary,
+    color: colors.onAccent.primary,
   },
   secondaryText: {
-    color: colors.text.primary,
+    color: colors.accent.primary,
   },
   ghostText: {
     color: colors.accent.primary,

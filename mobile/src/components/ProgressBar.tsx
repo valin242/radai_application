@@ -1,9 +1,11 @@
 import React from 'react';
 import { View, StyleSheet, PanResponder, Animated } from 'react-native';
-import { colors, spacing } from '../theme';
+import { colors } from '../theme';
 
+/** Drawn in white, for use on a navy card */
 interface ProgressBarProps {
   progress: number; // 0 to 1
+  /** Leave out while the length is unknown: the bar then ignores touches */
   onSeek?: (position: number) => void;
 }
 
@@ -23,43 +25,36 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ progress, onSeek }) =>
     }
   }, [progress]);
 
-  const handleSeek = (locationX: number) => {
-    if (onSeek && containerWidth > 0) {
-      const position = Math.max(0, Math.min(1, locationX / containerWidth));
-      progressValue.setValue(position);
-      onSeek(position);
-    }
+  const moveTo = (pageX: number, onMoved?: (position: number) => void) => {
+    containerRef.current?.measure((_x, _y, width, _height, containerPageX) => {
+      if (width > 0) {
+        const position = Math.max(0, Math.min(1, (pageX - containerPageX) / width));
+        progressValue.setValue(position);
+        onMoved?.(position);
+      }
+    });
   };
 
-  // The pan responder is created once, so it reaches the latest width and callback through a ref
-  const handleSeekRef = React.useRef(handleSeek);
-  handleSeekRef.current = handleSeek;
+  // The pan responder is created once, so it reaches the latest callback through a ref
+  const onSeekRef = React.useRef(onSeek);
+  onSeekRef.current = onSeek;
 
   const panResponder = React.useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponderCapture: () => true,
-      onPanResponderGrant: (evt, gestureState) => {
+      onStartShouldSetPanResponder: () => !!onSeekRef.current,
+      onStartShouldSetPanResponderCapture: () => !!onSeekRef.current,
+      onMoveShouldSetPanResponder: () => !!onSeekRef.current,
+      onMoveShouldSetPanResponderCapture: () => !!onSeekRef.current,
+      onPanResponderTerminationRequest: () => false, // Keep the drag when the page could scroll
+      onPanResponderGrant: (evt) => {
         isDragging.current = true;
-        if (containerRef.current) {
-          containerRef.current.measure((x, y, width, height, pageX, pageY) => {
-            const locationX = evt.nativeEvent.pageX - pageX;
-            handleSeekRef.current(locationX);
-          });
-        }
+        moveTo(evt.nativeEvent.pageX);
       },
-      onPanResponderMove: (evt, gestureState) => {
-        if (containerRef.current) {
-          containerRef.current.measure((x, y, width, height, pageX, pageY) => {
-            const locationX = evt.nativeEvent.pageX - pageX;
-            handleSeekRef.current(locationX);
-          });
-        }
-      },
-      onPanResponderRelease: () => {
+      onPanResponderMove: (evt) => moveTo(evt.nativeEvent.pageX),
+      // Seek once, on release: iOS cancels a seek when the next one starts
+      onPanResponderRelease: (evt) => {
         isDragging.current = false;
+        moveTo(evt.nativeEvent.pageX, (position) => onSeekRef.current?.(position));
       },
       onPanResponderTerminate: () => {
         isDragging.current = false;
@@ -112,7 +107,6 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ progress, onSeek }) =>
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    paddingVertical: spacing.md,
   },
   trackContainer: {
     position: 'relative',
@@ -123,13 +117,13 @@ const styles = StyleSheet.create({
   track: {
     width: '100%',
     height: 6,
-    backgroundColor: colors.border,
+    backgroundColor: colors.onAccent.track,
     borderRadius: 3,
     overflow: 'hidden',
   },
   fill: {
     height: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.onAccent.primary,
   },
   thumbTouchArea: {
     position: 'absolute',
@@ -143,7 +137,7 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.onAccent.primary,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,

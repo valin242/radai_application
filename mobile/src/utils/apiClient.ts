@@ -23,13 +23,22 @@ export interface PopularFeed {
   description: string;
 }
 
+/** The list of episodes has only the titles. The rest comes with a single episode. */
+export interface Story {
+  title: string;
+  article_id?: string;
+  summary?: string | null;
+  published_at?: string | null;
+  feed_url?: string;
+}
+
 export interface Episode {
   episode_id: string;
   audio_url: string;
   duration_minutes: number;
   created_at: string;
   script_text?: string;
-  articles?: Array<{ title: string }>;
+  articles?: Story[];
 }
 
 export interface Question {
@@ -333,9 +342,7 @@ export const questionsApi = {
    * @throws TokenExpiredError if token is expired
    */
   async list(episodeId: string): Promise<{ questions: Question[] }> {
-    const response = await authenticatedFetch(
-      `${API_BASE_URL}/episodes/${episodeId}/questions`
-    );
+    const response = await authenticatedFetch(`${API_BASE_URL}/episodes/${episodeId}/questions`);
     if (!response.ok) {
       throw new Error('Failed to fetch questions');
     }
@@ -350,13 +357,10 @@ export const questionsApi = {
     episodeId: string,
     questionText: string
   ): Promise<{ question_id: string; answer_text: string; created_at: string }> {
-    const response = await authenticatedFetch(
-      `${API_BASE_URL}/episodes/${episodeId}/questions`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ question_text: questionText }),
-      }
-    );
+    const response = await authenticatedFetch(`${API_BASE_URL}/episodes/${episodeId}/questions`, {
+      method: 'POST',
+      body: JSON.stringify({ question_text: questionText }),
+    });
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error?.message || 'Failed to ask question');

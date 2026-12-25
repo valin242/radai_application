@@ -1,44 +1,37 @@
 export const colors = {
-  // Primary backgrounds
   background: {
-    primary: '#0F172A',
-    secondary: '#1E293B',
-    card: '#1E293B',
-    selected: '#1E3A5F',
+    primary: '#FFFFFF', // Pages
+    card: '#FFFFFF', // Lifted off the page by `shadows.card`
+    field: '#F3F6FC', // Inputs, chips and other controls inside cards
+    selected: '#E8EEFC',
   },
-  
-  // Accents
+
+  // Navy: main actions, selected states and the one feature card per screen
   accent: {
-    primary: '#3B82F6',
-    secondary: '#22D3EE',
+    primary: '#1E3A8A',
+    soft: '#475D9F', // The player: primary at 82% over white. Any lighter and small text gets hard to read.
+    glow: '#5B86EE', // Bright spot in the backdrop behind the story cards
   },
-  
-  // Text
+
   text: {
-    primary: '#F1F5F9',
-    secondary: '#94A3B8',
+    primary: '#0B1736',
+    secondary: '#55617D',
   },
-  
-  // Borders & dividers
-  border: '#334155',
-  
-  // Status colors (minimal use)
+
+  // Anything drawn on top of navy
+  onAccent: {
+    primary: '#FFFFFF',
+    secondary: '#C9D6F7',
+    card: 'rgba(255, 255, 255, 0.82)', // See-through cards. Any lower and small gray text gets hard to read.
+    track: 'rgba(255, 255, 255, 0.24)',
+  },
+
+  border: '#E2E8F3',
+
   status: {
-    error: '#EF4444',
-    success: '#10B981',
-  },
-  
-  // Light mode (optional)
-  light: {
-    background: {
-      primary: '#F8FAFC',
-      secondary: '#FFFFFF',
-      card: '#FFFFFF',
-    },
-    text: {
-      primary: '#0F172A',
-      secondary: '#64748B',
-    },
-    border: '#E2E8F0',
+    error: '#B42318',
+    errorBackground: '#FDEEEC',
+    success: '#17694A',
+    successBackground: '#E9F5EF',
   },
 };

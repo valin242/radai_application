@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
   },
   input: {
-    backgroundColor: colors.background.secondary,
+    backgroundColor: colors.background.card,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: borderRadius.md,
