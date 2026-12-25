@@ -5,6 +5,7 @@ export {
   summarizationQueue,
   embeddingQueue,
   episodeQueue,
+  dailyPipelineQueue,
   articleFetchQueueEvents,
   summarizationQueueEvents,
   embeddingQueueEvents,
@@ -22,7 +23,11 @@ export type {
   SummarizeArticlesJobData,
   GenerateEmbeddingsJobData,
   GenerateEpisodesJobData,
+  GenerateEpisodesResult,
 } from './queue';
+
+// Export the end-to-end pipeline and its schedule
+export { startEpisodePipeline, configureEpisodeSchedule } from './pipeline';
 
 // Export workers
 export {
@@ -30,5 +35,6 @@ export {
   summarizationWorker,
   embeddingWorker,
   episodeWorker,
+  dailyPipelineWorker,
   closeWorkers,
 } from './workers';

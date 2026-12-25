@@ -50,6 +50,10 @@ The job system handles asynchronous tasks such as:
 - Retry: 3 attempts with exponential backoff (5s initial delay)
 - Concurrency: 1
 
+### 5. Daily Pipeline (`DAILY_PIPELINE`)
+- Runs on the `EPISODE_SCHEDULE` cron expression and queues the four steps above in order
+- Run it by hand for one user with `npm run episode -- <email>`
+
 ## Configuration
 
 ### Environment Variables
@@ -151,7 +155,6 @@ articleFetchQueueEvents.on('failed', ({ jobId, failedReason }) => {
 
 ## Future Enhancements
 
-- Add scheduled jobs using BullMQ's repeat functionality
 - Implement job progress tracking
 - Add job priority levels
 - Create admin dashboard for queue monitoring

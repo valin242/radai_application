@@ -122,6 +122,23 @@ export async function updateUserInterestProfile(
 }
 
 /**
+ * Whether the user has finished onboarding and has an interest profile to filter against
+ *
+ * @param userId - User ID
+ * @returns Promise<boolean>
+ */
+export async function hasInterestProfile(userId: string): Promise<boolean> {
+  // Raw SQL, because Prisma cannot select or filter on vector columns
+  const rows: unknown[] = await prisma.$queryRaw`
+    SELECT 1 FROM user_preferences
+    WHERE user_id = ${userId}
+      AND onboarding_completed
+      AND interest_profile_embedding IS NOT NULL
+  `;
+  return rows.length > 0;
+}
+
+/**
  * Get user's current interest profile
  * Retrieves topics, keywords, threshold, and embedding from database
  * 

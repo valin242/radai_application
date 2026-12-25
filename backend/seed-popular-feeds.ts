@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import * as dotenv from 'dotenv';
+import { SYSTEM_USER_EMAIL } from './src/lib/system-user';
 
 dotenv.config();
 
@@ -93,14 +94,14 @@ async function seedPopularFeeds() {
     // Popular feeds need to be associated with a user, but they should be available to all users
     // We'll create a system user for this purpose
     let systemUser = await prisma.user.findFirst({
-      where: { email: 'system@radiai.internal' },
+      where: { email: SYSTEM_USER_EMAIL },
     });
 
     if (!systemUser) {
       console.log('Creating system user for popular feeds...');
       systemUser = await prisma.user.create({
         data: {
-          email: 'system@radiai.internal',
+          email: SYSTEM_USER_EMAIL,
           tier: 'free',
         },
       });

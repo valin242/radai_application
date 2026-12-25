@@ -223,16 +223,8 @@ export async function feedRoutes(
       const requestLogger = logger.child({ requestId: request.id, userId: request.user?.id });
       
       try {
-        // Fetch all popular feeds
-        const feeds = await prisma.feed.findMany({
-          where: {
-            isPopular: true,
-          },
-          orderBy: [
-            { category: 'asc' },
-            { name: 'asc' },
-          ],
-        });
+        const { getPopularFeeds } = await import('../lib/feed-manager');
+        const feeds = await getPopularFeeds();
 
         // Transform to response format
         const feedItems: PopularFeedItem[] = feeds.map((feed) => ({
@@ -240,7 +232,7 @@ export async function feedRoutes(
           name: feed.name || feed.url,
           url: feed.url,
           category: feed.category || 'general',
-          description: feed.description || '',
+          description: feed.description,
         }));
 
         const response: ListPopularFeedsResponse = {

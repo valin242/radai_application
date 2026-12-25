@@ -48,12 +48,14 @@ export interface PipelineResult {
  * - Records filtering statistics
  * 
  * @param userId - User ID
+ * @param feedIds - Only process these feeds (default: all of the user's feeds)
  * @returns Promise with pipeline result containing counts and errors
  * 
  * Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 9.2
  */
 export async function processArticlesForUser(
-  userId: string
+  userId: string,
+  feedIds?: string[]
 ): Promise<PipelineResult> {
   const result: PipelineResult = {
     success: true,
@@ -68,7 +70,8 @@ export async function processArticlesForUser(
     logger.info('Starting article processing pipeline', { userId });
 
     // Step 1: Fetch articles from user's feeds using RSS parser
-    const feeds = await getUserFeeds(userId);
+    const allFeeds = await getUserFeeds(userId);
+    const feeds = feedIds ? allFeeds.filter((feed) => feedIds.includes(feed.id)) : allFeeds;
     
     if (feeds.length === 0) {
       logger.warn('No feeds found for user', { userId });
