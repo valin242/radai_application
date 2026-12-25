@@ -22,7 +22,7 @@ export async function authenticatedFetch(
   options: RequestInit = {}
 ): Promise<Response> {
   console.log('authenticatedFetch called for:', url);
-  
+
   // Get current session
   const {
     data: { session },
@@ -30,7 +30,7 @@ export async function authenticatedFetch(
   } = await supabase.auth.getSession();
 
   console.log('Session status:', { hasSession: !!session, error: sessionError });
-  
+
   if (session) {
     console.log('User email:', session.user.email);
     console.log('Token expires at:', new Date(session.expires_at! * 1000).toISOString());
@@ -57,7 +57,8 @@ export async function authenticatedFetch(
   const headers = {
     ...options.headers,
     Authorization: `Bearer ${session.access_token}`,
-    'Content-Type': 'application/json',
+    // The backend rejects a request that claims to be JSON but has no body, such as a DELETE
+    ...(options.body ? { 'Content-Type': 'application/json' } : null),
   };
 
   // Make the API call
