@@ -1,5 +1,8 @@
 # Setting Up on a New Machine
 
+> **Running it on your own computer?** Follow the [README](README.md) instead: one command sets
+> everything up, without a Supabase account. This guide is for a hosted Supabase project.
+
 This guide explains how to set up the project when you clone it on a new computer.
 
 ## Quick Answer

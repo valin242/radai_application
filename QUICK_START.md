@@ -1,5 +1,8 @@
 # Quick Start Guide: Personalized Content Filtering
 
+> **Running it on your own computer?** Follow the [README](README.md) instead: one command sets
+> everything up, without a Supabase account. This guide is for a hosted Supabase project.
+
 Get the personalized content filtering feature up and running in 10 minutes.
 
 ## Prerequisites
@@ -21,12 +24,12 @@ npm install
 # Set up environment variables
 cp .env.example .env
 # Edit .env and add:
-# - PORT=8000 (IMPORTANT: Must be 8000, not 3000)
 # - DATABASE_URL
 # - OPENAI_API_KEY
 # - SUPABASE_URL
 # - SUPABASE_ANON_KEY
-# - SUPABASE_SERVICE_ROLE_KEY
+# - SUPABASE_SERVICE_KEY (the service_role key)
+# - AI_MODE=openai
 
 # Generate Prisma client
 npx prisma generate
@@ -35,7 +38,7 @@ npx prisma generate
 npx prisma migrate deploy
 
 # Seed popular feeds
-npx ts-node seed-popular-feeds.ts
+npx tsx seed-popular-feeds.ts
 
 # Start the server
 npm run dev
@@ -99,7 +102,7 @@ Note: Supabase rejects @example.com emails. Use @gmail.com, @test.dev, or any re
 
 ```bash
 # In backend directory
-npx ts-node trigger-quick-episode.ts
+npm run episode -- testuser@gmail.com
 ```
 
 ### Check Results
@@ -154,7 +157,7 @@ npx ts-node trigger-quick-episode.ts
 - Restart metro bundler
 
 ### "No popular feeds"
-- Run seed script: `npx ts-node seed-popular-feeds.ts`
+- Run seed script: `npx tsx seed-popular-feeds.ts`
 - Verify in database: `SELECT * FROM feeds WHERE is_popular = true;`
 
 ## Next Steps
