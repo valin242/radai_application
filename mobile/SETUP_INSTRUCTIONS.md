@@ -13,11 +13,20 @@ npm install @react-native-community/slider
 
 ### For iOS (if testing on iOS)
 
+`npm run ios` opens the app in Expo Go and needs no extra setup. For a full native build you need Xcode
+and CocoaPods:
+
 ```bash
-cd ios
-pod install
-cd ..
+npx expo run:ios
 ```
+
+This generates the `ios` folder and installs its pods. The folder is not in Git, so change `app.json` or
+`plugins/` instead of editing it. After changing either one, run `npx expo prebuild --clean --platform ios`.
+
+Two plugins make the app work with Xcode 27 and iOS 27:
+
+- `plugins/withIosScenes.js` starts the app through a scene. Without it, the app crashes at launch.
+- `plugins/withMinimumPodTarget.js` raises the iOS version of older pods. Without it, the build fails.
 
 ## Environment Variables
 
