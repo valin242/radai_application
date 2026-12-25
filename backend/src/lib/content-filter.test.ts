@@ -71,7 +71,7 @@ describe('Content Filter', () => {
         
         const articles = [techArticle, sportsArticle];
         
-        // Filter articles (default threshold is 80%)
+        // Filter articles at the default threshold
         const result = await filterArticlesByRelevance(user.id, articles);
         
         // Verify statistics

@@ -91,7 +91,7 @@ This guide walks you through manually testing the complete personalized content 
    - ✅ **Expected**: Keyword is removed
 
 4. **Adjust Relevance Threshold**
-   - ✅ **Expected**: See slider with current value (default 80%)
+   - ✅ **Expected**: See slider with current value (default 25%)
    - Drag slider to 60%
    - ✅ **Expected**: Value updates, hint text changes
    - Drag slider to 90%

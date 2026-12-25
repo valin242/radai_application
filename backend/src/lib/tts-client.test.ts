@@ -4,7 +4,6 @@ import fs from 'fs';
 import path from 'path';
 
 describe('TTSClient', () => {
-  let ttsClient: TTSClient;
   const testApiKey = 'test-api-key';
 
   beforeEach(() => {

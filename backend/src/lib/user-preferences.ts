@@ -6,7 +6,7 @@
  */
 
 import prisma from './prisma';
-import { updateUserInterestProfile, getUserInterestProfile } from './interest-profile-manager';
+import { updateUserInterestProfile } from './interest-profile-manager';
 
 /**
  * Add a keyword to user's custom keywords list
@@ -103,12 +103,12 @@ export async function updateRelevanceThreshold(
 
 /**
  * Get the default relevance threshold value
- * Used when creating new UserPreferences records
+ * Matches the column default in prisma/schema.prisma, which is what new records use
  * 
- * @returns number - Default threshold value of 80
+ * @returns number - Default threshold value of 25
  * 
  * Requirements: 4.1
  */
 export function getDefaultThreshold(): number {
-  return 80;
+  return 25;
 }

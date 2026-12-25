@@ -106,7 +106,7 @@ model UserPreferences {
   userId                   String                 @unique @map("user_id")
   selectedTopics           String[]               @map("selected_topics")
   customKeywords           String[]               @map("custom_keywords")
-  relevanceThreshold       Int                    @default(80) @map("relevance_threshold")
+  relevanceThreshold       Int                    @default(25) @map("relevance_threshold")
   interestProfileEmbedding Unsupported("vector")? @map("interest_profile_embedding")
   onboardingCompleted      Boolean                @default(false) @map("onboarding_completed")
   createdAt                DateTime               @default(now()) @map("created_at")

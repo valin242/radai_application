@@ -31,6 +31,10 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ progress, onSeek }) =>
     }
   };
 
+  // The pan responder is created once, so it reaches the latest width and callback through a ref
+  const handleSeekRef = React.useRef(handleSeek);
+  handleSeekRef.current = handleSeek;
+
   const panResponder = React.useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -42,7 +46,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ progress, onSeek }) =>
         if (containerRef.current) {
           containerRef.current.measure((x, y, width, height, pageX, pageY) => {
             const locationX = evt.nativeEvent.pageX - pageX;
-            handleSeek(locationX);
+            handleSeekRef.current(locationX);
           });
         }
       },
@@ -50,7 +54,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ progress, onSeek }) =>
         if (containerRef.current) {
           containerRef.current.measure((x, y, width, height, pageX, pageY) => {
             const locationX = evt.nativeEvent.pageX - pageX;
-            handleSeek(locationX);
+            handleSeekRef.current(locationX);
           });
         }
       },

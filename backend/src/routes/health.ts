@@ -22,7 +22,7 @@ export async function healthRoutes(
       await prisma.$queryRaw`SELECT 1`;
       databaseHealthy = true;
     } catch (error) {
-      fastify.log.error('Database health check failed:', error);
+      fastify.log.error({ err: error }, 'Database health check failed');
       databaseHealthy = false;
     }
 
@@ -31,7 +31,7 @@ export async function healthRoutes(
       await redis.ping();
       redisHealthy = true;
     } catch (error) {
-      fastify.log.error('Redis health check failed:', error);
+      fastify.log.error({ err: error }, 'Redis health check failed');
       redisHealthy = false;
     }
 

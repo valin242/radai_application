@@ -24,9 +24,6 @@ vi.mock('./prisma', () => ({
     episode: {
       findMany: vi.fn(),
     },
-    userPreferences: {
-      findUnique: vi.fn(),
-    },
   },
 }));
 
@@ -84,8 +81,7 @@ describe('episode-script-generation', () => {
         },
       ];
 
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
-      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles);
+      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles as any);
 
       const result = await fetchRecentArticlesForUser(userId);
 
@@ -111,13 +107,12 @@ describe('episode-script-generation', () => {
       const userId = 'user-123';
       const hoursBack = 24;
 
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
       vi.mocked(prisma.article.findMany).mockResolvedValue([]);
 
       await fetchRecentArticlesForUser(userId, hoursBack);
 
       const call = vi.mocked(prisma.article.findMany).mock.calls[0][0];
-      const cutoffDate = call?.where?.createdAt?.gte as Date;
+      const cutoffDate = (call?.where?.createdAt as { gte: Date }).gte;
       
       // Check that cutoff date is approximately 24 hours ago
       const expectedCutoff = new Date();
@@ -144,7 +139,6 @@ describe('episode-script-generation', () => {
         },
       ];
 
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
       vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles as any);
 
       const result = await fetchRecentArticlesForUser(userId);
@@ -156,7 +150,6 @@ describe('episode-script-generation', () => {
     it('should order articles by publishedAt descending', async () => {
       const userId = 'user-123';
 
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
       vi.mocked(prisma.article.findMany).mockResolvedValue([]);
 
       await fetchRecentArticlesForUser(userId);
@@ -170,28 +163,7 @@ describe('episode-script-generation', () => {
       );
     });
 
-    it('should check for user interest profile before fetching articles', async () => {
-      const userId = 'user-123';
-      const mockPreferences = {
-        onboardingCompleted: true,
-        interestProfileEmbedding: Buffer.from('mock-embedding'),
-      };
-
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(mockPreferences as any);
-      vi.mocked(prisma.article.findMany).mockResolvedValue([]);
-
-      await fetchRecentArticlesForUser(userId);
-
-      expect(prisma.userPreferences.findUnique).toHaveBeenCalledWith({
-        where: { userId },
-        select: {
-          onboardingCompleted: true,
-          interestProfileEmbedding: true,
-        },
-      });
-    });
-
-    it('should fetch articles for user without interest profile (fail open)', async () => {
+    it('should return the stored articles', async () => {
       const userId = 'user-123';
       const mockArticles = [
         {
@@ -202,59 +174,10 @@ describe('episode-script-generation', () => {
         },
       ];
 
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
-      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles);
+      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles as any);
 
       const result = await fetchRecentArticlesForUser(userId);
 
-      expect(result).toEqual(mockArticles);
-    });
-
-    it('should fetch filtered articles for user with completed onboarding', async () => {
-      const userId = 'user-123';
-      const mockPreferences = {
-        onboardingCompleted: true,
-        interestProfileEmbedding: Buffer.from('mock-embedding'),
-      };
-      const mockArticles = [
-        {
-          id: 'article-1',
-          title: 'Filtered Article 1',
-          summary: 'Summary 1',
-          publishedAt: new Date(),
-        },
-      ];
-
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(mockPreferences as any);
-      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles);
-
-      const result = await fetchRecentArticlesForUser(userId);
-
-      // Articles in DB are already filtered by article-processing-pipeline
-      expect(result).toEqual(mockArticles);
-    });
-
-    it('should handle user with onboarding completed but no embedding', async () => {
-      const userId = 'user-123';
-      const mockPreferences = {
-        onboardingCompleted: true,
-        interestProfileEmbedding: null,
-      };
-      const mockArticles = [
-        {
-          id: 'article-1',
-          title: 'Test Article 1',
-          summary: 'Summary 1',
-          publishedAt: new Date(),
-        },
-      ];
-
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(mockPreferences as any);
-      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles);
-
-      const result = await fetchRecentArticlesForUser(userId);
-
-      // Should still fetch articles (fail open)
       expect(result).toEqual(mockArticles);
     });
   });
@@ -274,8 +197,7 @@ describe('episode-script-generation', () => {
       const mockScript = 'Welcome to your news briefing...';
 
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUser as any);
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
-      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles);
+      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles as any);
       vi.mocked(openaiClient.generateEpisodeScript).mockResolvedValue(mockScript);
 
       const result = await generateEpisodeScript(userId);
@@ -303,8 +225,7 @@ describe('episode-script-generation', () => {
       const mockScript = 'Welcome to your extended news briefing...';
 
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUser as any);
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
-      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles);
+      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles as any);
       vi.mocked(openaiClient.generateEpisodeScript).mockResolvedValue(mockScript);
 
       const result = await generateEpisodeScript(userId);
@@ -331,7 +252,6 @@ describe('episode-script-generation', () => {
       const mockUser = { tier: UserTier.free };
 
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUser as any);
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
       vi.mocked(prisma.article.findMany).mockResolvedValue([]);
 
       await expect(generateEpisodeScript(userId)).rejects.toThrow(
@@ -365,8 +285,7 @@ describe('episode-script-generation', () => {
       const mockScript = 'Multi-article briefing...';
 
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUser as any);
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
-      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles);
+      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles as any);
       vi.mocked(openaiClient.generateEpisodeScript).mockResolvedValue(mockScript);
 
       const result = await generateEpisodeScript(userId);
@@ -502,8 +421,7 @@ describe('episode-script-generation', () => {
       ];
 
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUser as any);
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
-      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles);
+      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles as any);
       vi.mocked(openaiClient.generateEpisodeScript).mockResolvedValue(scriptText);
       vi.mocked(prisma.episode.findMany).mockResolvedValue(mockEpisodes as any);
 
@@ -530,8 +448,7 @@ describe('episode-script-generation', () => {
       ];
 
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUser as any);
-      vi.mocked(prisma.userPreferences.findUnique).mockResolvedValue(null);
-      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles);
+      vi.mocked(prisma.article.findMany).mockResolvedValue(mockArticles as any);
       vi.mocked(openaiClient.generateEpisodeScript).mockResolvedValue(scriptText);
       vi.mocked(prisma.episode.findMany).mockResolvedValue([]);
 

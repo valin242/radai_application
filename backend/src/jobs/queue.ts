@@ -7,11 +7,13 @@ export enum JobType {
   SUMMARIZE_ARTICLES = 'summarize_articles',
   GENERATE_EMBEDDINGS = 'generate_embeddings',
   GENERATE_EPISODES = 'generate_episodes',
+  DAILY_PIPELINE = 'daily_pipeline',
 }
 
 // Job data interfaces
 export interface FetchArticlesJobData {
   feedIds?: string[];
+  userIds?: string[];
 }
 
 export interface SummarizeArticlesJobData {
@@ -26,6 +28,15 @@ export interface GenerateEmbeddingsJobData {
 
 export interface GenerateEpisodesJobData {
   userIds?: string[];
+  /** Generate even if the user already has an episode today */
+  force?: boolean;
+}
+
+export interface GenerateEpisodesResult {
+  generated: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
 }
 
 // Create queues for different job types
@@ -95,7 +106,7 @@ export const embeddingQueue = new Queue<GenerateEmbeddingsJobData>(
   }
 );
 
-export const episodeQueue = new Queue<GenerateEpisodesJobData>(
+export const episodeQueue = new Queue<GenerateEpisodesJobData, GenerateEpisodesResult>(
   JobType.GENERATE_EPISODES,
   {
     connection: redisOptions,
@@ -116,6 +127,12 @@ export const episodeQueue = new Queue<GenerateEpisodesJobData>(
     },
   }
 );
+
+// Holds the daily schedule; its only job is to start the pipeline (see pipeline.ts)
+export const dailyPipelineQueue = new Queue(JobType.DAILY_PIPELINE, {
+  connection: redisOptions,
+  defaultJobOptions: { removeOnComplete: { count: 30 }, removeOnFail: { count: 30 } },
+});
 
 // Queue events for monitoring
 export const articleFetchQueueEvents = new QueueEvents(JobType.FETCH_ARTICLES, {
@@ -174,6 +191,7 @@ export const closeQueues = async (): Promise<void> => {
     summarizationQueue.close(),
     embeddingQueue.close(),
     episodeQueue.close(),
+    dailyPipelineQueue.close(),
     articleFetchQueueEvents.close(),
     summarizationQueueEvents.close(),
     embeddingQueueEvents.close(),

@@ -2,6 +2,8 @@ import OpenAI from 'openai';
 import { config } from 'dotenv';
 import fs from 'fs';
 import path from 'path';
+import { isMockAI } from './ai-mode';
+import { mockAudio } from './mock-ai';
 
 config();
 
@@ -254,5 +256,18 @@ export class TTSClient {
   }
 }
 
+/**
+ * Stand-in used when AI_MODE=mock: a recorded placeholder, about as long as the script would be.
+ */
+class MockTTSClient extends TTSClient {
+  constructor() {
+    super('mock-mode-makes-no-calls');
+  }
+
+  async generateAudio(scriptText: string): Promise<Buffer> {
+    return mockAudio(scriptText);
+  }
+}
+
 // Export a singleton instance
-export const ttsClient = new TTSClient();
+export const ttsClient: TTSClient = isMockAI() ? new MockTTSClient() : new TTSClient();

@@ -30,7 +30,7 @@ export default function PreferencesScreen() {
   // User preferences
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [customKeywords, setCustomKeywords] = useState<string[]>([]);
-  const [relevanceThreshold, setRelevanceThreshold] = useState(80);
+  const [relevanceThreshold, setRelevanceThreshold] = useState(25);
   const [newKeyword, setNewKeyword] = useState('');
   
   // Statistics
@@ -57,7 +57,7 @@ export default function PreferencesScreen() {
       setTopics(topicsData.topics);
       setSelectedTopics(prefsData.selectedTopics || []);
       setCustomKeywords(prefsData.customKeywords || []);
-      setRelevanceThreshold(prefsData.relevanceThreshold || 80);
+      setRelevanceThreshold(prefsData.relevanceThreshold ?? 25);
       if (statsData) {
         setStats(statsData);
       }
@@ -134,7 +134,7 @@ export default function PreferencesScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.accent.primary} />
         <Text style={styles.loadingText}>Loading preferences...</Text>
       </View>
     );
@@ -161,13 +161,13 @@ export default function PreferencesScreen() {
                 </View>
                 <View style={styles.statRow}>
                   <Text style={styles.statLabel}>Included</Text>
-                  <Text style={[styles.statValue, { color: colors.success }]}>
+                  <Text style={[styles.statValue, { color: colors.status.success }]}>
                     {stats.includedArticles}
                   </Text>
                 </View>
                 <View style={styles.statRow}>
                   <Text style={styles.statLabel}>Filtered Out</Text>
-                  <Text style={[styles.statValue, { color: colors.error }]}>
+                  <Text style={[styles.statValue, { color: colors.status.error }]}>
                     {stats.filteredOutArticles}
                   </Text>
                 </View>
@@ -208,7 +208,7 @@ export default function PreferencesScreen() {
                   {topic.name}
                 </Text>
                 {selectedTopics?.includes(topic.id) && (
-                  <Ionicons name="checkmark" size={16} color={colors.primary} />
+                  <Ionicons name="checkmark" size={16} color={colors.accent.primary} />
                 )}
               </TouchableOpacity>
             ))}
@@ -276,14 +276,14 @@ export default function PreferencesScreen() {
               value={relevanceThreshold}
               onValueChange={setRelevanceThreshold}
               onSlidingComplete={updateThreshold}
-              minimumTrackTintColor={colors.primary}
+              minimumTrackTintColor={colors.accent.primary}
               maximumTrackTintColor={colors.border}
-              thumbTintColor={colors.primary}
+              thumbTintColor={colors.accent.primary}
             />
             <Text style={styles.sliderHint}>
-              {relevanceThreshold < 50
+              {relevanceThreshold < 20
                 ? 'Low threshold - includes more articles'
-                : relevanceThreshold < 80
+                : relevanceThreshold <= 40
                 ? 'Balanced - good mix of quantity and relevance'
                 : 'High threshold - only highly relevant articles'}
             </Text>
@@ -371,15 +371,15 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   topicChipSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.background.tertiary,
+    borderColor: colors.accent.primary,
+    backgroundColor: colors.background.selected,
   },
   topicChipText: {
     ...typography.body,
     color: colors.text.primary,
   },
   topicChipTextSelected: {
-    color: colors.primary,
+    color: colors.accent.primary,
     fontWeight: '600',
   },
   keywordInput: {
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
   },
   addButton: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accent.primary,
     width: 48,
     height: 48,
     borderRadius: borderRadius.md,
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
   },
   sliderValue: {
     ...typography.h2,
-    color: colors.primary,
+    color: colors.accent.primary,
   },
   slider: {
     width: '100%',

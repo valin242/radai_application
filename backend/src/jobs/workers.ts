@@ -6,10 +6,15 @@ import {
   SummarizeArticlesJobData,
   GenerateEmbeddingsJobData,
   GenerateEpisodesJobData,
+  GenerateEpisodesResult,
 } from './queue';
+import { closePipeline, startEpisodePipeline } from './pipeline';
 import { prisma } from '../lib/prisma';
 import { parseRSSFeed } from '../lib/rss-parser';
 import { storeArticlesWithDeduplication } from '../lib/article-deduplication';
+import { processArticlesForUser } from '../lib/article-processing-pipeline';
+import { hasInterestProfile } from '../lib/interest-profile-manager';
+import { SYSTEM_USER_EMAIL } from '../lib/system-user';
 import { createLogger } from '../lib/logger';
 
 const logger = createLogger({ component: 'background-jobs' });
@@ -21,14 +26,16 @@ const processFetchArticles = async (
   const jobLogger = logger.child({ jobId: job.id, jobType: JobType.FETCH_ARTICLES });
   jobLogger.info('Processing fetch articles job', { data: job.data });
 
-  const { feedIds } = job.data;
+  const { feedIds, userIds } = job.data;
 
-  // Fetch all feeds or specific feeds if feedIds provided
-  const feeds = feedIds
-    ? await prisma.feed.findMany({
-        where: { id: { in: feedIds } },
-      })
-    : await prisma.feed.findMany();
+  // The system user's feeds are only a catalog for users to pick from, so skip them
+  const feeds = await prisma.feed.findMany({
+    where: {
+      ...(feedIds && { id: { in: feedIds } }),
+      ...(userIds && { userId: { in: userIds } }),
+      user: { email: { not: SYSTEM_USER_EMAIL } },
+    },
+  });
 
   jobLogger.info(`Fetching articles from ${feeds.length} feeds`);
 
@@ -36,8 +43,22 @@ const processFetchArticles = async (
   let totalSkipped = 0;
   const errors: string[] = [];
 
-  // Process each feed
-  for (const feed of feeds) {
+  // Users with an interest profile only get articles that match it
+  const filteredUserIds = new Set<string>();
+  for (const userId of new Set(feeds.map((feed) => feed.userId))) {
+    if (await hasInterestProfile(userId)) filteredUserIds.add(userId);
+  }
+
+  for (const userId of filteredUserIds) {
+    const userFeedIds = feeds.filter((feed) => feed.userId === userId).map((feed) => feed.id);
+    const result = await processArticlesForUser(userId, userFeedIds);
+    totalStored += result.totalStored;
+    totalSkipped += result.totalSkipped;
+    errors.push(...result.errors);
+  }
+
+  // Everyone else gets everything from their feeds
+  for (const feed of feeds.filter((f) => !filteredUserIds.has(f.userId))) {
     try {
       jobLogger.info(`Fetching feed: ${feed.url}`, { feedId: feed.id });
 
@@ -299,21 +320,20 @@ const processGenerateEmbeddings = async (
 
 const processGenerateEpisodes = async (
   job: Job<GenerateEpisodesJobData>
-): Promise<void> => {
+): Promise<GenerateEpisodesResult> => {
   const jobLogger = logger.child({ jobId: job.id, jobType: JobType.GENERATE_EPISODES });
   jobLogger.info('Processing generate episodes job', { data: job.data });
 
-  const { userIds } = job.data;
+  const { userIds, force } = job.data;
 
   // Query all users or specific users if userIds provided
-  const users = userIds
-    ? await prisma.user.findMany({
-        where: { id: { in: userIds } },
-        select: { id: true, email: true, tier: true },
-      })
-    : await prisma.user.findMany({
-        select: { id: true, email: true, tier: true },
-      });
+  const users = await prisma.user.findMany({
+    where: {
+      ...(userIds && { id: { in: userIds } }),
+      email: { not: SYSTEM_USER_EMAIL },
+    },
+    select: { id: true, email: true, tier: true },
+  });
 
   console.log(`Generating episodes for ${users.length} users`);
 
@@ -343,7 +363,7 @@ const processGenerateEpisodes = async (
         },
       });
 
-      if (existingEpisode) {
+      if (existingEpisode && !force) {
         jobLogger.info(`Episode already exists for user ${user.email} today, skipping`, { userId: user.id });
         totalSkipped++;
         continue;
@@ -434,6 +454,7 @@ const processGenerateEpisodes = async (
   }
 
   await job.updateProgress(100);
+  return { generated: totalGenerated, skipped: totalSkipped, failed: totalFailed, errors };
 };
 
 // Create workers
@@ -464,7 +485,7 @@ export const embeddingWorker = new Worker<GenerateEmbeddingsJobData>(
   }
 );
 
-export const episodeWorker = new Worker<GenerateEpisodesJobData>(
+export const episodeWorker = new Worker<GenerateEpisodesJobData, GenerateEpisodesResult>(
   JobType.GENERATE_EPISODES,
   processGenerateEpisodes,
   {
@@ -473,21 +494,36 @@ export const episodeWorker = new Worker<GenerateEpisodesJobData>(
   }
 );
 
+export const dailyPipelineWorker = new Worker(
+  JobType.DAILY_PIPELINE,
+  async () => {
+    logger.info('Starting scheduled episode pipeline');
+    await startEpisodePipeline();
+  },
+  { connection: redisOptions }
+);
+
 // Worker event handlers
+const logFailure = (label: string, jobType: JobType, job: Job | undefined, err: Error): void => {
+  const attempts = job?.attemptsMade ?? 0;
+  const isFinal = attempts >= (job?.opts.attempts ?? 1);
+  logger.error(`${label} ${job?.id} failed${isFinal ? ' and exhausted all retry attempts' : ''}`, err, {
+    jobId: job?.id,
+    jobType,
+    attempts,
+  });
+};
+
+dailyPipelineWorker.on('failed', (job, err) => {
+  logFailure('Scheduled pipeline job', JobType.DAILY_PIPELINE, job, err);
+});
+
 articleFetchWorker.on('completed', (job) => {
   logger.info(`Job ${job.id} completed successfully`, { jobId: job.id, jobType: JobType.FETCH_ARTICLES });
 });
 
 articleFetchWorker.on('failed', (job, err) => {
-  logger.error(`Job ${job?.id} failed`, err, { jobId: job?.id, jobType: JobType.FETCH_ARTICLES });
-});
-
-articleFetchWorker.on('retries-exhausted', (job, err) => {
-  logger.error(`Job ${job.id} exhausted all retry attempts`, err, { 
-    jobId: job.id, 
-    jobType: JobType.FETCH_ARTICLES,
-    attempts: job.attemptsMade 
-  });
+  logFailure('Job', JobType.FETCH_ARTICLES, job, err);
 });
 
 summarizationWorker.on('completed', (job) => {
@@ -495,15 +531,7 @@ summarizationWorker.on('completed', (job) => {
 });
 
 summarizationWorker.on('failed', (job, err) => {
-  logger.error(`Summarization job ${job?.id} failed`, err, { jobId: job?.id, jobType: JobType.SUMMARIZE_ARTICLES });
-});
-
-summarizationWorker.on('retries-exhausted', (job, err) => {
-  logger.error(`Summarization job ${job.id} exhausted all retry attempts`, err, { 
-    jobId: job.id, 
-    jobType: JobType.SUMMARIZE_ARTICLES,
-    attempts: job.attemptsMade 
-  });
+  logFailure('Summarization job', JobType.SUMMARIZE_ARTICLES, job, err);
 });
 
 embeddingWorker.on('completed', (job) => {
@@ -511,15 +539,7 @@ embeddingWorker.on('completed', (job) => {
 });
 
 embeddingWorker.on('failed', (job, err) => {
-  logger.error(`Embedding job ${job?.id} failed`, err, { jobId: job?.id, jobType: JobType.GENERATE_EMBEDDINGS });
-});
-
-embeddingWorker.on('retries-exhausted', (job, err) => {
-  logger.error(`Embedding job ${job.id} exhausted all retry attempts`, err, { 
-    jobId: job.id, 
-    jobType: JobType.GENERATE_EMBEDDINGS,
-    attempts: job.attemptsMade 
-  });
+  logFailure('Embedding job', JobType.GENERATE_EMBEDDINGS, job, err);
 });
 
 episodeWorker.on('completed', (job) => {
@@ -527,15 +547,7 @@ episodeWorker.on('completed', (job) => {
 });
 
 episodeWorker.on('failed', (job, err) => {
-  logger.error(`Episode job ${job?.id} failed`, err, { jobId: job?.id, jobType: JobType.GENERATE_EPISODES });
-});
-
-episodeWorker.on('retries-exhausted', (job, err) => {
-  logger.error(`Episode job ${job.id} exhausted all retry attempts`, err, { 
-    jobId: job.id, 
-    jobType: JobType.GENERATE_EPISODES,
-    attempts: job.attemptsMade 
-  });
+  logFailure('Episode job', JobType.GENERATE_EPISODES, job, err);
 });
 
 // Graceful shutdown function
@@ -546,6 +558,8 @@ export const closeWorkers = async (): Promise<void> => {
     summarizationWorker.close(),
     embeddingWorker.close(),
     episodeWorker.close(),
+    dailyPipelineWorker.close(),
   ]);
+  await closePipeline();
   logger.info('All workers closed');
 };

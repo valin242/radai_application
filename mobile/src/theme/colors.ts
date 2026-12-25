@@ -4,6 +4,7 @@ export const colors = {
     primary: '#0F172A',
     secondary: '#1E293B',
     card: '#1E293B',
+    selected: '#1E3A5F',
   },
   
   // Accents

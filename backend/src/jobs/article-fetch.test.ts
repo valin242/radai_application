@@ -1,27 +1,34 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
 import { prisma } from '../lib/prisma';
 import { parseRSSFeed } from '../lib/rss-parser';
 import { storeArticlesWithDeduplication } from '../lib/article-deduplication';
+import { cleanupTestUser, createTestUser } from '../test/setup';
+import { startRssFixture, RssFixture } from '../test/rss-fixture';
 
 describe('Article Fetch Background Job Logic', () => {
   let testUserId: string;
   let testFeedId: string;
+  let fixture: RssFixture;
+
+  beforeAll(async () => {
+    fixture = await startRssFixture();
+  });
+
+  afterAll(async () => {
+    await fixture.close();
+  });
+
+  afterEach(async () => {
+    await cleanupTestUser(testUserId);
+  });
 
   beforeEach(async () => {
-    // Create a test user
-    const user = await prisma.user.create({
-      data: {
-        email: `test-fetch-${Date.now()}@example.com`,
-        tier: 'free',
-      },
-    });
-    testUserId = user.id;
+    testUserId = (await createTestUser()).id;
 
-    // Create a test feed with a real RSS URL
     const feed = await prisma.feed.create({
       data: {
         userId: testUserId,
-        url: 'https://feeds.bbci.co.uk/news/world/rss.xml',
+        url: fixture.feedUrl,
       },
     });
     testFeedId = feed.id;
@@ -29,7 +36,7 @@ describe('Article Fetch Background Job Logic', () => {
 
   it('should fetch articles from all active feeds', async () => {
     // Fetch all feeds
-    const feeds = await prisma.feed.findMany();
+    const feeds = await prisma.feed.findMany({ where: { userId: testUserId } });
     expect(feeds.length).toBeGreaterThan(0);
 
     // Process first feed
@@ -38,14 +45,14 @@ describe('Article Fetch Background Job Logic', () => {
 
     expect(parseResult.success).toBe(true);
     expect(parseResult.articles.length).toBeGreaterThan(0);
-  }, 15000);
+  });
 
   it('should handle feed fetch errors gracefully and continue processing', async () => {
     // Create a feed with invalid URL
     const invalidFeed = await prisma.feed.create({
       data: {
         userId: testUserId,
-        url: 'https://invalid-url-that-does-not-exist.com/feed',
+        url: fixture.missingUrl,
       },
     });
 
@@ -78,7 +85,7 @@ describe('Article Fetch Background Job Logic', () => {
     // Should have 1 error (invalid feed) and 1 success (valid feed)
     expect(errors.length).toBe(1);
     expect(successCount).toBe(1);
-  }, 20000);
+  });
 
   it('should store new articles with deduplication', async () => {
     // Parse feed
@@ -104,7 +111,7 @@ describe('Article Fetch Background Job Logic', () => {
       where: { feedId: testFeedId },
     });
     expect(articles.length).toBe(storeResult.stored);
-  }, 20000);
+  });
 
   it('should log errors for failed feeds and continue processing others', async () => {
     // Create multiple feeds with mix of valid and invalid
@@ -112,7 +119,7 @@ describe('Article Fetch Background Job Logic', () => {
       await prisma.feed.create({
         data: {
           userId: testUserId,
-          url: 'https://invalid1.com/feed',
+          url: `${fixture.missingUrl}/1`,
         },
       }),
       await prisma.feed.findUnique({
@@ -121,7 +128,7 @@ describe('Article Fetch Background Job Logic', () => {
       await prisma.feed.create({
         data: {
           userId: testUserId,
-          url: 'https://invalid2.com/feed',
+          url: `${fixture.missingUrl}/2`,
         },
       }),
     ];
@@ -155,5 +162,5 @@ describe('Article Fetch Background Job Logic', () => {
     // Should have processed 1 valid feed and logged 2 errors
     expect(errors.length).toBe(2);
     expect(totalStored).toBeGreaterThan(0);
-  }, 30000);
+  });
 });

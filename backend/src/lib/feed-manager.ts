@@ -3,11 +3,13 @@
  */
 
 import prisma from './prisma';
+import { SYSTEM_USER_EMAIL } from './system-user';
 
 /**
  * Get list of curated popular feeds
  * 
- * Retrieves all feeds marked as popular (isPopular=true) from the database.
+ * Retrieves the catalog: feeds marked as popular (isPopular=true) that belong to the system
+ * user. Users who pick a popular feed get their own copy of it, which is not listed here.
  * Popular feeds are curated RSS sources recommended by the system, spanning
  * different categories like Technology, Finance, News, Science, etc.
  * 
@@ -25,11 +27,12 @@ export async function getPopularFeeds(): Promise<
     description: string;
   }>
 > {
-  // Query feeds where isPopular=true
   const popularFeeds = await prisma.feed.findMany({
     where: {
       isPopular: true,
+      user: { email: SYSTEM_USER_EMAIL },
     },
+    orderBy: [{ category: 'asc' }, { name: 'asc' }],
     select: {
       id: true,
       name: true,
@@ -86,9 +89,11 @@ export async function validateFeedUrl(url: string): Promise<boolean> {
 /**
  * Add feed to user's feed list
  *
- * Validates the feed URL before adding, checks for duplicate feeds (same URL
- * for the same user), creates a feed record with the isPopular flag, and
- * associates the feed with the user.
+ * Checks for duplicate feeds (same URL for the same user), creates a feed record
+ * with the isPopular flag, and associates the feed with the user.
+ *
+ * Custom URLs are fetched first to check they are real feeds. Popular feeds are curated,
+ * so they are added as they are: one being briefly unreachable should not block the user.
  *
  * @param userId - User ID
  * @param feedUrl - RSS feed URL
@@ -103,9 +108,7 @@ export async function addFeedForUser(
   feedUrl: string,
   isPopular: boolean = false
 ): Promise<{ id: string; url: string }> {
-  // Validate feed URL before adding
-  const isValid = await validateFeedUrl(feedUrl);
-  if (!isValid) {
+  if (!isPopular && !(await validateFeedUrl(feedUrl))) {
     throw new Error('Invalid RSS feed URL');
   }
 
@@ -123,12 +126,21 @@ export async function addFeedForUser(
     throw new Error('Feed already exists for this user');
   }
 
+  // Copy the catalog details so the user's own feed keeps its name
+  const catalogEntry = isPopular
+    ? await prisma.feed.findFirst({
+        where: { url: feedUrl, isPopular: true, user: { email: SYSTEM_USER_EMAIL } },
+        select: { name: true, category: true, description: true },
+      })
+    : null;
+
   // Create feed record with isPopular flag and associate with user
   const feed = await prisma.feed.create({
     data: {
       userId,
       url: feedUrl,
       isPopular,
+      ...catalogEntry,
     },
     select: {
       id: true,

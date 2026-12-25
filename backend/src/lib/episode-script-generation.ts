@@ -38,33 +38,9 @@ export async function fetchRecentArticlesForUser(
   const cutoffDate = new Date();
   cutoffDate.setHours(cutoffDate.getHours() - hoursBack);
 
-  // Check if user has completed onboarding and has an interest profile
-  // If they do, articles in the database are already filtered by the
-  // article-processing-pipeline (Requirements 9.2, 9.3)
-  let hasInterestProfile = false;
-  
-  try {
-    const userPreferences = await prisma.userPreferences.findUnique({
-      where: { userId },
-      select: { 
-        onboardingCompleted: true,
-        interestProfileEmbedding: true,
-      },
-    });
-
-    hasInterestProfile = 
-      userPreferences?.onboardingCompleted === true && 
-      userPreferences?.interestProfileEmbedding !== null;
-  } catch (error) {
-    // If UserPreferences table doesn't exist or query fails, fail open
-    // This handles cases where migrations haven't been run yet
-    console.log(`Could not check user preferences for ${userId}, using all articles`);
-  }
-
   // Fetch articles from user's feeds
-  // Note: If user has an interest profile, articles in the database have already
-  // been filtered by the article-processing-pipeline before storage.
-  // If user doesn't have an interest profile, we include all articles (fail open).
+  // Note: If the user has an interest profile, the fetch job has already filtered these
+  // articles before storing them. Otherwise everything was stored (fail open).
   const articles = await prisma.article.findMany({
     where: {
       feed: {
@@ -93,16 +69,7 @@ export async function fetchRecentArticlesForUser(
     (a): a is typeof a & { summary: string } => a.summary !== null
   );
 
-  // Log filtering status for transparency
-  if (hasInterestProfile) {
-    console.log(
-      `Fetched ${filteredArticles.length} filtered articles for user ${userId} (interest profile active)`
-    );
-  } else {
-    console.log(
-      `Fetched ${filteredArticles.length} articles for user ${userId} (no interest profile, using all articles)`
-    );
-  }
+  console.log(`Fetched ${filteredArticles.length} summarized articles for user ${userId}`);
 
   return filteredArticles;
 }

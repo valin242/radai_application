@@ -1,5 +1,12 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import {
+  TouchableOpacity,
+  Text,
+  StyleSheet,
+  ActivityIndicator,
+  StyleProp,
+  ViewStyle,
+} from 'react-native';
 import { colors, typography, spacing, borderRadius } from '../theme';
 
 interface ButtonProps {
@@ -10,6 +17,7 @@ interface ButtonProps {
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -20,6 +28,7 @@ export const Button: React.FC<ButtonProps> = ({
   disabled = false,
   loading = false,
   fullWidth = false,
+  style,
 }) => {
   const variantStyle = variant === 'primary' ? styles.primary : variant === 'secondary' ? styles.secondary : styles.ghost;
   const sizeStyle = size === 'small' ? styles.small : size === 'large' ? styles.large : styles.medium;
@@ -33,6 +42,7 @@ export const Button: React.FC<ButtonProps> = ({
         sizeStyle,
         fullWidth && styles.fullWidth,
         (disabled || loading) && styles.disabled,
+        style,
       ]}
       onPress={onPress}
       disabled={disabled || loading}

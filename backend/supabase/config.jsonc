@@ -1,0 +1,33 @@
+{
+  // Local Supabase stack for development. Only settings that differ from the CLI defaults are listed.
+  // Reference: https://supabase.com/docs/guides/local-development/cli/config
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "radiai",
+
+  "api": { "enabled": true, "port": 54321 },
+  "db": { "port": 54322, "major_version": 17, "seed": { "enabled": false } },
+
+  "auth": {
+    "enabled": true,
+    "minimum_password_length": 8,
+    // Sign up works straight away, without an email round trip.
+    "email": { "enable_confirmations": false },
+    // The test suite signs up many users in a short time.
+    "rate_limit": { "sign_in_sign_ups": 1000 }
+  },
+
+  "storage": {
+    "enabled": true,
+    "buckets": {
+      // Matches AUDIO_STORAGE_BUCKET. Public, because the app plays episodes by URL.
+      "episode-audio": { "public": true, "file_size_limit": "50MiB" }
+    }
+  },
+
+  // Services the app does not use. Tables can be browsed with `npm run prisma:studio`.
+  "studio": { "enabled": false },
+  "realtime": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  "local_smtp": { "enabled": false }
+}

@@ -4,8 +4,13 @@
   "description": "RadiAi MVP Backend API",
   "main": "dist/index.js",
   "scripts": {
+    "local:up": "tsx scripts/local.ts up",
+    "local:down": "tsx scripts/local.ts down",
+    "local:reset": "tsx scripts/local.ts reset",
     "dev": "tsx watch src/index.ts",
-    "build": "tsc",
+    "episode": "tsx scripts/generate-episode.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
     "start": "node dist/index.js",
     "test": "vitest --run",
     "test:watch": "vitest",
@@ -49,6 +54,7 @@
     "eslint": "^8.56.0",
     "prettier": "^3.2.5",
     "prisma": "^5.22.0",
+    "supabase": "^3.8.0",
     "tsx": "^4.7.1",
     "typescript": "^5.3.3",
     "vitest": "^1.2.0"

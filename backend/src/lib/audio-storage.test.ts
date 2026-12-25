@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AudioStorage } from './audio-storage';
-import { supabase } from '../config/supabase';
+import { supabaseAdmin } from '../config/supabase';
 
 describe('AudioStorage', () => {
   let audioStorage: AudioStorage;
@@ -43,7 +43,7 @@ describe('AudioStorage', () => {
         data: { publicUrl: mockPublicUrl },
       });
 
-      vi.spyOn(supabase.storage, 'from').mockReturnValue({
+      vi.spyOn(supabaseAdmin.storage, 'from').mockReturnValue({
         upload: mockUpload,
         getPublicUrl: mockGetPublicUrl,
       } as any);
@@ -71,7 +71,7 @@ describe('AudioStorage', () => {
         error: { message: 'Upload failed' },
       });
 
-      vi.spyOn(supabase.storage, 'from').mockReturnValue({
+      vi.spyOn(supabaseAdmin.storage, 'from').mockReturnValue({
         upload: mockUpload,
       } as any);
 
@@ -89,7 +89,7 @@ describe('AudioStorage', () => {
         error: null,
       });
 
-      vi.spyOn(supabase.storage, 'from').mockReturnValue({
+      vi.spyOn(supabaseAdmin.storage, 'from').mockReturnValue({
         upload: mockUpload,
       } as any);
 
@@ -111,7 +111,7 @@ describe('AudioStorage', () => {
         data: null,
       });
 
-      vi.spyOn(supabase.storage, 'from').mockReturnValue({
+      vi.spyOn(supabaseAdmin.storage, 'from').mockReturnValue({
         upload: mockUpload,
         getPublicUrl: mockGetPublicUrl,
       } as any);
@@ -131,7 +131,7 @@ describe('AudioStorage', () => {
         error: null,
       });
 
-      vi.spyOn(supabase.storage, 'from').mockReturnValue({
+      vi.spyOn(supabaseAdmin.storage, 'from').mockReturnValue({
         remove: mockRemove,
       } as any);
 
@@ -149,7 +149,7 @@ describe('AudioStorage', () => {
         error: { message: 'Deletion failed' },
       });
 
-      vi.spyOn(supabase.storage, 'from').mockReturnValue({
+      vi.spyOn(supabaseAdmin.storage, 'from').mockReturnValue({
         remove: mockRemove,
       } as any);
 
@@ -176,7 +176,7 @@ describe('AudioStorage', () => {
         error: null,
       });
 
-      vi.spyOn(supabase.storage, 'from').mockReturnValue({
+      vi.spyOn(supabaseAdmin.storage, 'from').mockReturnValue({
         list: mockList,
       } as any);
 
@@ -193,7 +193,7 @@ describe('AudioStorage', () => {
         error: null,
       });
 
-      vi.spyOn(supabase.storage, 'from').mockReturnValue({
+      vi.spyOn(supabaseAdmin.storage, 'from').mockReturnValue({
         list: mockList,
       } as any);
 
@@ -210,7 +210,7 @@ describe('AudioStorage', () => {
         error: { message: 'List failed' },
       });
 
-      vi.spyOn(supabase.storage, 'from').mockReturnValue({
+      vi.spyOn(supabaseAdmin.storage, 'from').mockReturnValue({
         list: mockList,
       } as any);
 
