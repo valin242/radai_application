@@ -100,7 +100,7 @@ export async function processArticlesForUser(
 
         if (!parseResult.success) {
           result.errors.push(`Failed to parse feed ${feed.url}: ${parseResult.error}`);
-          logger.error('Failed to parse feed', { feedId: feed.id, error: parseResult.error });
+          logger.error('Failed to parse feed', new Error(parseResult.error), { feedId: feed.id });
           continue;
         }
 
@@ -132,10 +132,9 @@ export async function processArticlesForUser(
           } catch (error) {
             const errorMsg = error instanceof Error ? error.message : 'Unknown error';
             result.errors.push(`Failed to generate embedding for article "${article.title}": ${errorMsg}`);
-            logger.error('Failed to generate embedding', { 
-              feedId: feed.id, 
+            logger.error('Failed to generate embedding', error, {
+              feedId: feed.id,
               articleTitle: article.title,
-              error: errorMsg 
             });
             // Skip articles with embedding failures
           }
@@ -143,7 +142,7 @@ export async function processArticlesForUser(
       } catch (error) {
         const errorMsg = error instanceof Error ? error.message : 'Unknown error';
         result.errors.push(`Failed to process feed ${feed.url}: ${errorMsg}`);
-        logger.error('Failed to process feed', { feedId: feed.id, error: errorMsg });
+        logger.error('Failed to process feed', error, { feedId: feed.id });
       }
     }
 
@@ -202,7 +201,7 @@ export async function processArticlesForUser(
       } catch (error) {
         const errorMsg = error instanceof Error ? error.message : 'Unknown error';
         result.errors.push(`Failed to store articles for feed ${feedId}: ${errorMsg}`);
-        logger.error('Failed to store articles', { feedId, error: errorMsg });
+        logger.error('Failed to store articles', error, { feedId });
       }
     }
 
@@ -230,7 +229,7 @@ export async function processArticlesForUser(
     result.errors.push(`Pipeline failed: ${errorMsg}`);
     result.success = false;
     
-    logger.error('Article processing pipeline failed', { userId, error: errorMsg });
+    logger.error('Article processing pipeline failed', error, { userId });
     
     return result;
   }
