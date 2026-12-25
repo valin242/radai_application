@@ -13,10 +13,12 @@ import { statisticsRoutes } from './routes/statistics';
 import { errorSanitizerHandler } from './middleware/error-sanitizer';
 import { closeWorkers } from './jobs/workers';
 import { closeQueues } from './jobs/queue';
+import { configureEpisodeSchedule } from './jobs/pipeline';
+import { isMockAI } from './lib/ai-mode';
 
 dotenv.config();
 
-const PORT = parseInt(process.env.PORT || '3000', 10);
+const PORT = parseInt(process.env.PORT || '8000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 
 const server = Fastify({
@@ -51,6 +53,15 @@ async function start(): Promise<void> {
     // Workers are automatically started when imported
     await import('./jobs/workers');
     console.log('Background workers started');
+
+    await configureEpisodeSchedule(
+      process.env.EPISODE_SCHEDULE,
+      process.env.EPISODE_SCHEDULE_TZ
+    );
+
+    if (isMockAI()) {
+      console.warn('AI_MODE=mock: summaries, scripts and audio are placeholders');
+    }
 
     // Start server
     await server.listen({ port: PORT, host: HOST });

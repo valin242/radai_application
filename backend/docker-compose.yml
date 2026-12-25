@@ -1,0 +1,14 @@
+# Redis for the background job queue. Supabase (Postgres, auth, storage) runs separately
+# through the Supabase CLI; `npm run local:up` starts both.
+name: radiai
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      # Not the default 6379, so it cannot clash with a Redis already on this machine.
+      - '127.0.0.1:54379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 2s
+      retries: 10

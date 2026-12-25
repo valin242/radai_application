@@ -1,6 +1,8 @@
 import OpenAI from 'openai';
 import { config } from 'dotenv';
 import { createLogger } from './logger';
+import { isMockAI } from './ai-mode';
+import { mockAnswer, mockEmbedding, mockEpisodeScript, mockSummary } from './mock-ai';
 
 config();
 
@@ -248,5 +250,40 @@ Answer:`;
   }
 }
 
+/**
+ * Stand-in used when AI_MODE=mock. Makes no network calls, so it needs no API key.
+ */
+class MockOpenAIClient extends OpenAIClient {
+  constructor() {
+    super('mock-mode-makes-no-calls');
+  }
+
+  async createChatCompletion(): Promise<string> {
+    return 'Placeholder text: AI_MODE is set to mock.';
+  }
+
+  async summarizeArticle(title: string, content: string): Promise<string> {
+    return mockSummary(title, content);
+  }
+
+  async generateEpisodeScript(
+    summaries: Array<{ title: string; summary: string }>,
+    durationMinutes: number
+  ): Promise<string> {
+    return mockEpisodeScript(summaries, durationMinutes);
+  }
+
+  async generateAnswer(
+    question: string,
+    articles: Array<{ title: string; summary: string }>
+  ): Promise<string> {
+    return mockAnswer(question, articles);
+  }
+
+  async generateEmbedding(text: string): Promise<number[]> {
+    return mockEmbedding(text);
+  }
+}
+
 // Export a singleton instance
-export const openaiClient = new OpenAIClient();
+export const openaiClient: OpenAIClient = isMockAI() ? new MockOpenAIClient() : new OpenAIClient();
