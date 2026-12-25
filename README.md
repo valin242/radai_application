@@ -63,12 +63,22 @@ Episodes made before changing the address keep their old audio URL. Make a new o
 ### Real AI
 
 By default `AI_MODE=mock`: summaries and scripts are assembled without AI, and the audio is a
-placeholder recording. For real ones, set these in `backend/.env` and restart the backend:
+placeholder recording. For real ones, stop the backend and set these in `backend/.env`:
 
 ```
 AI_MODE=openai
 OPENAI_API_KEY=sk-...
 ```
+
+Then clear the placeholder data, start the backend and sign up again:
+
+```bash
+npm run local:reset
+npm run dev
+```
+
+Without the reset, your interest profile and saved articles keep their placeholder data, and real
+articles would be filtered against a made-up profile. Reset when switching back to `mock` too.
 
 This costs money: every new article is summarized with GPT-4o, and each episode adds a script and
 text-to-speech. While the backend is running, it also builds everyone's episode daily at the time
