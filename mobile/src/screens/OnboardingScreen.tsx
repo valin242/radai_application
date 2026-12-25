@@ -20,7 +20,12 @@ interface Topic {
   description: string;
 }
 
-export default function OnboardingScreen({ navigation }: any) {
+interface OnboardingScreenProps {
+  /** Called once onboarding is saved, so the app can move on to the main screens */
+  onComplete: () => void;
+}
+
+export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -93,9 +98,7 @@ export default function OnboardingScreen({ navigation }: any) {
         feedIds: selectedFeedIds.length > 0 ? selectedFeedIds : undefined,
         customFeedUrls: customFeedUrls.length > 0 ? customFeedUrls : undefined,
       });
-      
-      console.log('Onboarding completed successfully! Reloading app...');
-      // The app will automatically redirect after the status check completes
+      onComplete();
     } catch (error) {
       console.error('Failed to complete onboarding:', error);
       alert('Failed to complete onboarding. Please try again.');
@@ -111,7 +114,7 @@ export default function OnboardingScreen({ navigation }: any) {
   if (loading && topics.length === 0) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.accent.primary} />
         <Text style={styles.loadingText}>Loading...</Text>
       </View>
     );
@@ -154,7 +157,7 @@ export default function OnboardingScreen({ navigation }: any) {
                       {topic.name}
                     </Text>
                     {selectedTopics.includes(topic.id) && (
-                      <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
+                      <Ionicons name="checkmark-circle" size={24} color={colors.accent.primary} />
                     )}
                   </View>
                   <Text style={styles.topicDescription}>{topic.description}</Text>
@@ -191,7 +194,7 @@ export default function OnboardingScreen({ navigation }: any) {
                       <Text style={styles.feedCategory}>{feed.category}</Text>
                     </View>
                     {selectedFeedIds.includes(feed.feed_id) && (
-                      <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
+                      <Ionicons name="checkmark-circle" size={24} color={colors.accent.primary} />
                     )}
                   </View>
                   <Text style={styles.feedDescription}>{feed.description}</Text>
@@ -233,7 +236,7 @@ export default function OnboardingScreen({ navigation }: any) {
                       {url}
                     </Text>
                     <TouchableOpacity onPress={() => removeCustomFeed(url)}>
-                      <Ionicons name="close-circle" size={24} color={colors.error} />
+                      <Ionicons name="close-circle" size={24} color={colors.status.error} />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -315,7 +318,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accent.primary,
   },
   content: {
     flex: 1,
@@ -343,8 +346,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   topicCardSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.background.tertiary,
+    borderColor: colors.accent.primary,
+    backgroundColor: colors.background.selected,
   },
   topicHeader: {
     flexDirection: 'row',
@@ -357,7 +360,7 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
   },
   topicNameSelected: {
-    color: colors.primary,
+    color: colors.accent.primary,
   },
   topicDescription: {
     ...typography.caption,
@@ -375,8 +378,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   feedCardSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.background.tertiary,
+    borderColor: colors.accent.primary,
+    backgroundColor: colors.background.selected,
   },
   feedHeader: {
     flexDirection: 'row',
@@ -393,7 +396,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   feedNameSelected: {
-    color: colors.primary,
+    color: colors.accent.primary,
   },
   feedCategory: {
     ...typography.caption,
@@ -420,7 +423,7 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
   },
   addButton: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accent.primary,
     width: 48,
     height: 48,
     borderRadius: borderRadius.md,

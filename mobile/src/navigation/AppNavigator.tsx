@@ -123,9 +123,12 @@ export default function AppNavigator() {
       setCheckingOnboarding(false);
       setOnboardingCompleted(false);
     }
-  }, [user]);
+    // Depend on the id only: the user object is replaced on every token refresh
+  }, [user?.id]);
 
   const checkOnboardingStatus = async () => {
+    // Show the loading screen meanwhile, or returning users would briefly see onboarding
+    setCheckingOnboarding(true);
     try {
       console.log('Checking onboarding status...');
       const status = await onboardingApi.getStatus();
@@ -158,17 +161,9 @@ export default function AppNavigator() {
               <Stack.Screen name="AudioPlayer" component={AudioPlayerScreen} />
             </>
           ) : (
-            <Stack.Screen 
-              name="Onboarding" 
-              component={OnboardingScreen}
-              listeners={({ navigation }) => ({
-                focus: () => {
-                  // Re-check status when screen gains focus
-                  // This will catch when onboarding is completed
-                  setTimeout(() => checkOnboardingStatus(), 1000);
-                },
-              })}
-            />
+            <Stack.Screen name="Onboarding">
+              {() => <OnboardingScreen onComplete={() => setOnboardingCompleted(true)} />}
+            </Stack.Screen>
           )
         ) : (
           <>

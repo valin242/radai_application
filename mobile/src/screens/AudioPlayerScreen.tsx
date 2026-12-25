@@ -185,7 +185,7 @@ export default function AudioPlayerScreen({ route, navigation }: any) {
             </View>
 
             <View style={styles.progressContainer}>
-              <ProgressBar progress={position / duration} onSeek={handleSeek} />
+              <ProgressBar progress={duration > 0 ? position / duration : 0} onSeek={handleSeek} />
               <View style={styles.timeContainer}>
                 <Text style={styles.timeText}>{formatTime(position)}</Text>
                 <Text style={styles.timeText}>{formatTime(duration)}</Text>
