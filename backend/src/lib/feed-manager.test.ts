@@ -2,13 +2,14 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { getPopularFeeds, addFeedForUser, getUserFeeds } from './feed-manager';
 import { createTestUser, cleanupTestUser } from '../test/setup';
 import prisma from './prisma';
+import { SYSTEM_USER_EMAIL } from './system-user';
 
 describe('Feed Manager', () => {
   let systemUserId: string;
 
   beforeAll(async () => {
     // Create a system user for test popular feeds
-    const systemUser = await createTestUser('system-test@example.com');
+    const systemUser = await createTestUser(SYSTEM_USER_EMAIL);
     systemUserId = systemUser.id;
 
     // Create some test popular feeds
@@ -102,6 +103,20 @@ describe('Feed Manager', () => {
       expect(minimal?.name).toBe(''); // Should default to empty string
       expect(minimal?.category).toBe(''); // Should default to empty string
       expect(minimal?.description).toBe(''); // Should default to empty string
+    });
+
+    it('should keep the name of a picked feed without listing it twice', async () => {
+      const user = await createTestUser();
+      try {
+        const before = await getPopularFeeds();
+        const added = await addFeedForUser(user.id, 'https://techcrunch.com/feed/', true);
+
+        expect(await getPopularFeeds()).toEqual(before);
+        const ownFeed = await prisma.feed.findUnique({ where: { id: added.id } });
+        expect(ownFeed).toMatchObject({ userId: user.id, name: 'TechCrunch', isPopular: true });
+      } finally {
+        await cleanupTestUser(user.id);
+      }
     });
 
     it('should return empty array when no popular feeds exist', async () => {

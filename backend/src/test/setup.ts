@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { beforeAll, afterAll } from 'vitest';
 import { prisma } from '../lib/prisma';
 
 // Setup before all tests
@@ -6,14 +6,9 @@ beforeAll(async () => {
   try {
     // Ensure database connection is ready
     await prisma.$connect();
-    console.log('✓ Database connection established');
   } catch (error) {
     console.error('✗ Failed to connect to database:', error);
-    console.error('\nPlease ensure:');
-    console.error('1. DATABASE_URL is correctly set in .env file');
-    console.error('2. Database is accessible and running');
-    console.error('3. For Supabase pooler connections, use the direct connection URL for tests');
-    console.error('   (Remove ?pgbouncer=true and use port 5432 instead of 6543)');
+    console.error('\nStart the local database with "npm run local:up".');
     throw error;
   }
 });

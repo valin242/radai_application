@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { prisma } from '../lib/prisma';
 import { generateArticleEmbeddingsBatch } from '../lib/article-embedding';
@@ -17,7 +18,7 @@ describe('Embedding Generation Background Job Logic', () => {
     // Create a test user
     const user = await prisma.user.create({
       data: {
-        email: `test-embed-${Date.now()}@example.com`,
+        email: `test-embed-${randomUUID()}@example.com`,
         tier: 'free',
       },
     });

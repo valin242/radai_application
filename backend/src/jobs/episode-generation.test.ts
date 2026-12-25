@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { prisma } from '../lib/prisma';
 import { generateEpisodeScriptWithCache } from '../lib/episode-script-generation';
@@ -11,7 +12,7 @@ describe('Episode Generation Background Job Logic', () => {
     // Create a test user
     const user = await prisma.user.create({
       data: {
-        email: `test-episode-${Date.now()}@example.com`,
+        email: `test-episode-${randomUUID()}@example.com`,
         tier: 'free',
       },
     });
@@ -225,7 +226,7 @@ describe('Episode Generation Background Job Logic', () => {
     // Create multiple users
     const user2 = await prisma.user.create({
       data: {
-        email: `test-episode-2-${Date.now()}@example.com`,
+        email: `test-episode-2-${randomUUID()}@example.com`,
         tier: 'free',
       },
     });
@@ -324,7 +325,7 @@ describe('Episode Generation Job Queue Integration', () => {
     // This test verifies the job can be added to the queue
     // Actual processing would require Redis to be running
     try {
-      await addGenerateEpisodesJob({ userIds: [testUserId] });
+      await addGenerateEpisodesJob({ userIds: ['no-such-user'] });
       // If we get here, the job was added successfully
       expect(true).toBe(true);
     } catch (error) {

@@ -3,6 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { randomUUID } from 'crypto';
 import prisma from './prisma';
 import {
   addKeyword,
@@ -19,7 +20,7 @@ describe('User Preferences Management', () => {
     // Create a test user
     const user = await prisma.user.create({
       data: {
-        email: `test-${Date.now()}@example.com`,
+        email: `test-${randomUUID()}@example.com`,
       },
     });
     testUserId = user.id;
@@ -141,8 +142,12 @@ describe('User Preferences Management', () => {
   });
 
   describe('getDefaultThreshold', () => {
-    it('should return 80 as default threshold', () => {
-      expect(getDefaultThreshold()).toBe(80);
+    it('should match the database default', async () => {
+      const preferences = await prisma.userPreferences.findUnique({
+        where: { userId: testUserId },
+      });
+
+      expect(getDefaultThreshold()).toBe(preferences?.relevanceThreshold);
     });
   });
 });

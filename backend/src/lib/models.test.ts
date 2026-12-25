@@ -219,7 +219,7 @@ describe('Database Models', () => {
       expect(article.content).toBe('This is test content');
       expect(article.publishedAt).toBeInstanceOf(Date);
       expect(article.summary).toBeNull();
-      expect(article.embedding).toBeUndefined(); // pgvector fields return undefined when null
+      expect(article).not.toHaveProperty('embedding'); // Prisma never returns pgvector fields
       expect(article.createdAt).toBeInstanceOf(Date);
     });
 

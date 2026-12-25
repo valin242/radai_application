@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { prisma } from './prisma';
 import {
@@ -15,7 +16,7 @@ describe('Article Deduplication', () => {
     // Create a test user
     const user = await prisma.user.create({
       data: {
-        email: `test-${Date.now()}@example.com`,
+        email: `test-${randomUUID()}@example.com`,
         tier: 'free',
       },
     });

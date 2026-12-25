@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { prisma } from './prisma';
 import { searchArticlesBySimilarity, findSimilarArticles } from './semantic-search';
@@ -19,7 +20,7 @@ describe('semantic-search', () => {
     // Create test user
     const user = await prisma.user.create({
       data: {
-        email: `test-search-${Date.now()}@example.com`,
+        email: `test-search-${randomUUID()}@example.com`,
         tier: 'free',
       },
     });

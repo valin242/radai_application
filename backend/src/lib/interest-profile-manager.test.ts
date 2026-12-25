@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createInterestProfileText, updateUserInterestProfile, getUserInterestProfile } from './interest-profile-manager';
+import { getDefaultThreshold } from './user-preferences';
 import { createTestUser, cleanupTestUser } from '../test/setup';
 
 describe('Interest Profile Manager', () => {
@@ -127,7 +128,7 @@ describe('Interest Profile Manager', () => {
         expect(profile.topics).toEqual(topics);
         expect(profile.keywords).toEqual(keywords);
         expect(profile.embedding.length).toBe(1536);
-        expect(profile.relevanceThreshold).toBe(80); // default value
+        expect(profile.relevanceThreshold).toBe(getDefaultThreshold());
       } finally {
         await cleanupTestUser(user.id);
       }
@@ -194,7 +195,7 @@ describe('Interest Profile Manager', () => {
         
         expect(profile.topics).toEqual(topics);
         expect(profile.keywords).toEqual(keywords);
-        expect(profile.relevanceThreshold).toBe(80);
+        expect(profile.relevanceThreshold).toBe(getDefaultThreshold());
         expect(Array.isArray(profile.embedding)).toBe(true);
         expect(profile.embedding.length).toBe(1536);
       } finally {
